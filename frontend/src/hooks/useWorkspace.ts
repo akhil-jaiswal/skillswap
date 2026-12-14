@@ -1,7 +1,8 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ApiClientError, apiClient } from '../services/apiClient.ts';
 import type {
   BookSessionPayload,
+  Booking,
   CreateOfferPayload,
   CreateSlotPayload,
   Member,
@@ -39,6 +40,10 @@ export interface NoticeBanner {
   message: string;
 }
 
+export type BookingMutationResult =
+  | { ok: true; booking: Booking; updatedAvailableCredits: number }
+  | { ok: false; error: string };
+
 export function useWorkspace() {
   const [workspaceToken] = useState<string>(() => getOrCreateWorkspaceToken());
   const [workspace, setWorkspace] = useState<WorkspaceState | null>(null);
@@ -51,6 +56,9 @@ export function useWorkspace() {
   const [loadError, setLoadError] = useState<string | null>(null);
   const [notice, setNotice] = useState<NoticeBanner | null>(null);
 
+  const latestAppliedVersionRef = useRef<number>(0);
+  const activeRequestSeqRef = useRef<number>(0);
+
   const pushNotice = useCallback((tone: 'success' | 'error', message: string) => {
     setNotice({ id: Date.now(), tone, message });
   }, []);
@@ -59,22 +67,33 @@ export function useWorkspace() {
     setNotice(null);
   }, []);
 
-  const applyWorkspacePayload = useCallback((payload: PersistedWorkspaceResponse) => {
-    setWorkspace(payload.state);
-    setVersion(payload.version);
-    setActiveMemberId((currentId) => {
-      const stillExists = payload.state.members.some((m) => m.id === currentId);
-      const nextId = stillExists ? currentId : (payload.state.members[0]?.id ?? 'member-maya');
-      window.localStorage.setItem(ACTIVE_MEMBER_STORAGE_KEY, nextId);
-      return nextId;
-    });
-  }, []);
+  const applyWorkspacePayload = useCallback(
+    (payload: PersistedWorkspaceResponse, forceReplace = false) => {
+      if (!forceReplace && payload.version < latestAppliedVersionRef.current) {
+        return;
+      }
+      latestAppliedVersionRef.current = payload.version;
+      setWorkspace(payload.state);
+      setVersion(payload.version);
+      setActiveMemberId((currentId) => {
+        const stillExists = payload.state.members.some((m) => m.id === currentId);
+        const nextId = stillExists ? currentId : (payload.state.members[0]?.id ?? 'member-maya');
+        window.localStorage.setItem(ACTIVE_MEMBER_STORAGE_KEY, nextId);
+        return nextId;
+      });
+    },
+    []
+  );
 
   const loadWorkspace = useCallback(async () => {
+    const reqSeq = ++activeRequestSeqRef.current;
     setLoading(true);
     setLoadError(null);
     try {
       const data = await apiClient.getWorkspace(workspaceToken);
+      if (reqSeq !== activeRequestSeqRef.current && data.version < latestAppliedVersionRef.current) {
+        return;
+      }
       applyWorkspacePayload(data);
     } catch (error) {
       const message =
@@ -100,7 +119,7 @@ export function useWorkspace() {
       window.localStorage.setItem(ACTIVE_MEMBER_STORAGE_KEY, memberId);
       const selected = workspace.members.find((m) => m.id === memberId);
       if (selected) {
-        pushNotice('success', `Switched active persona to ${selected.name} (shared workspace preserved).`);
+        pushNotice('success', `Switched demo member to ${selected.name} (shared workspace intact).`);
       }
     },
     [pushNotice, workspace]
@@ -109,21 +128,24 @@ export function useWorkspace() {
   const runMutation = useCallback(
     async <T extends PersistedWorkspaceResponse>(
       action: () => Promise<T>,
-      successMessage: string
-    ): Promise<boolean> => {
+      successMessage: string | ((res: T) => string),
+      forceReplace = false
+    ): Promise<T | null> => {
+      activeRequestSeqRef.current += 1;
       setMutating(true);
       try {
         const result = await action();
-        applyWorkspacePayload(result);
-        pushNotice('success', successMessage);
-        return true;
+        applyWorkspacePayload(result, forceReplace);
+        const msg = typeof successMessage === 'function' ? successMessage(result) : successMessage;
+        pushNotice('success', msg);
+        return result;
       } catch (error) {
         const message =
           error instanceof ApiClientError || error instanceof Error
             ? error.message
             : 'Action failed unexpectedly.';
         pushNotice('error', message);
-        return false;
+        return null;
       } finally {
         setMutating(false);
       }
@@ -139,93 +161,131 @@ export function useWorkspace() {
   }, [activeMemberId, workspace]);
 
   const bookSession = useCallback(
-    (payload: BookSessionPayload) =>
-      runMutation(
-        () => apiClient.bookSession(workspaceToken, payload),
-        'Session booked! Credits moved safely into escrow.'
-      ),
-    [runMutation, workspaceToken]
+    async (payload: BookSessionPayload): Promise<BookingMutationResult> => {
+      activeRequestSeqRef.current += 1;
+      setMutating(true);
+      try {
+        const result = await apiClient.bookSession(workspaceToken, payload);
+        applyWorkspacePayload(result);
+        const updatedMember = result.state.members.find((m) => m.id === payload.learnerId);
+        const updatedAvailableCredits = updatedMember?.availableCredits ?? 0;
+        pushNotice(
+          'success',
+          `Session booked (${result.item.id})! ${result.item.creditCost} credits held in escrow.`
+        );
+        return {
+          ok: true,
+          booking: result.item,
+          updatedAvailableCredits
+        };
+      } catch (error) {
+        const message =
+          error instanceof ApiClientError || error instanceof Error
+            ? error.message
+            : 'Booking request failed.';
+        pushNotice('error', message);
+        return { ok: false, error: message };
+      } finally {
+        setMutating(false);
+      }
+    },
+    [applyWorkspacePayload, pushNotice, workspaceToken]
   );
 
   const completeBooking = useCallback(
-    (bookingId: string) => {
-      if (!activeMember) return Promise.resolve(false);
-      return runMutation(
+    async (bookingId: string): Promise<boolean> => {
+      if (!activeMember) return false;
+      const res = await runMutation(
         () => apiClient.completeBooking(workspaceToken, bookingId, activeMember.id),
-        'Session marked completed and held credits transferred to mentor.'
+        (r) =>
+          `Session completed! +${r.item.creditCost} credits transferred to ${activeMember.name}.`
       );
+      return res !== null;
     },
     [activeMember, runMutation, workspaceToken]
   );
 
   const cancelBooking = useCallback(
-    (bookingId: string) => {
-      if (!activeMember) return Promise.resolve(false);
-      return runMutation(
+    async (bookingId: string): Promise<boolean> => {
+      if (!activeMember) return false;
+      const res = await runMutation(
         () => apiClient.cancelBooking(workspaceToken, bookingId, activeMember.id),
-        'Session cancelled. Applicable refund issued and slot reopened.'
+        (r) => {
+          const item = r.item as Booking & { refundAmount?: number };
+          const refund = item.refundAmount ?? item.creditCost;
+          return `Session cancelled. Refunded ${refund} ${refund === 1 ? 'credit' : 'credits'} and reopened slot.`;
+        }
       );
+      return res !== null;
     },
     [activeMember, runMutation, workspaceToken]
   );
 
   const rateBooking = useCallback(
-    (bookingId: string, payload: RateBookingPayload) =>
-      runMutation(
+    async (bookingId: string, payload: RateBookingPayload): Promise<boolean> => {
+      const res = await runMutation(
         () => apiClient.rateBooking(workspaceToken, bookingId, payload),
-        'Thank you! Mentor rating published to SkillSwap.'
-      ),
+        'Thank you! Mentor rating published and offer average recalculated.'
+      );
+      return res !== null;
+    },
     [runMutation, workspaceToken]
   );
 
   const createOffer = useCallback(
-    (payload: CreateOfferPayload) =>
-      runMutation(
+    async (payload: CreateOfferPayload): Promise<boolean> => {
+      const res = await runMutation(
         () => apiClient.createOffer(workspaceToken, payload),
         'New skill offer published to the Skill Marketplace.'
-      ),
+      );
+      return res !== null;
+    },
     [runMutation, workspaceToken]
   );
 
   const toggleOfferStatus = useCallback(
-    (offerId: string, status: OfferStatus) => {
-      if (!activeMember) return Promise.resolve(false);
-      return runMutation(
+    async (offerId: string, status: OfferStatus): Promise<boolean> => {
+      if (!activeMember) return false;
+      const res = await runMutation(
         () => apiClient.toggleOfferStatus(workspaceToken, offerId, activeMember.id, status),
         `Offer status updated to ${status}.`
       );
+      return res !== null;
     },
     [activeMember, runMutation, workspaceToken]
   );
 
   const createSlot = useCallback(
-    (offerId: string, payload: CreateSlotPayload) =>
-      runMutation(
+    async (offerId: string, payload: CreateSlotPayload): Promise<boolean> => {
+      const res = await runMutation(
         () => apiClient.createSlot(workspaceToken, offerId, payload),
         'New open teaching time slot added.'
-      ),
+      );
+      return res !== null;
+    },
     [runMutation, workspaceToken]
   );
 
   const deleteSlot = useCallback(
-    (slotId: string) => {
-      if (!activeMember) return Promise.resolve(false);
-      return runMutation(
+    async (slotId: string): Promise<boolean> => {
+      if (!activeMember) return false;
+      const res = await runMutation(
         () => apiClient.deleteSlot(workspaceToken, slotId, activeMember.id),
         'Open time slot removed.'
       );
+      return res !== null;
     },
     [activeMember, runMutation, workspaceToken]
   );
 
-  const resetWorkspace = useCallback(
-    () =>
-      runMutation(
-        () => apiClient.resetWorkspace(workspaceToken),
-        'Isolated demo workspace reset to clean fictional seed state.'
-      ),
-    [runMutation, workspaceToken]
-  );
+  const resetWorkspace = useCallback(async (): Promise<boolean> => {
+    const res = await runMutation(
+      () => apiClient.resetWorkspace(workspaceToken),
+      'Demo workspace reset to initial fictional seed state.',
+      true
+    );
+    return res !== null;
+  }, [runMutation, workspaceToken]);
 
   return {
     workspaceToken,

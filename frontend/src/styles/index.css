@@ -11,22 +11,59 @@
   --color-border-subtle: var(--ss-border-subtle);
   --color-brand: var(--ss-brand-primary);
   --color-brand-hover: var(--ss-brand-primary-hover);
+  --color-lime: var(--ss-accent-lime);
   --color-credit: var(--ss-credit-gold);
+  --font-display: var(--ss-font-display);
   --font-sans: var(--ss-font-sans);
   --font-mono: var(--ss-font-mono);
 }
 
 @layer base {
+  html {
+    scroll-behavior: smooth;
+  }
+
   html,
   body {
     background-color: var(--ss-bg-canvas);
     color: var(--ss-ink-primary);
     font-family: var(--ss-font-sans);
+    overflow-x: clip;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
   }
 
+  h1,
+  h2,
+  h3,
+  h4 {
+    font-family: var(--ss-font-display);
+  }
+
+  button:focus-visible,
+  a:focus-visible,
+  input:focus-visible,
+  select:focus-visible,
+  textarea:focus-visible {
+    outline: none;
+    box-shadow: var(--ss-focus-ring);
+  }
+
   .tabular-nums {
     font-variant-numeric: tabular-nums;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
   }
 }

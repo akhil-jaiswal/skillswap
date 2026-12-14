@@ -1,7 +1,9 @@
 import {
+  AlertCircle,
   CalendarCheck,
   CalendarPlus,
   CheckCircle2,
+  Clock,
   Coins,
   GraduationCap,
   PauseCircle,
@@ -9,7 +11,7 @@ import {
   Plus,
   Trash2
 } from 'lucide-react';
-import { useMemo, useState, type FormEvent } from 'react';
+import { useMemo, useRef, useState, type FormEvent } from 'react';
 import type {
   CreateOfferPayload,
   CreateSlotPayload,
@@ -51,12 +53,20 @@ export function MentorDesk({
 }: MentorDeskProps) {
   const myOffers = workspace.offers.filter((offer) => offer.mentorId === activeMember.id);
 
-  // Mentor bookings sorted by start time ascending
+  // Mentor bookings sorted chronologically by start time
   const mentorBookings = useMemo(() => {
     return workspace.bookings
       .filter((booking) => booking.mentorId === activeMember.id)
       .sort((a, b) => Date.parse(a.startTime) - Date.parse(b.startTime));
   }, [activeMember.id, workspace.bookings]);
+
+  const completedMentorSessionsCount = mentorBookings.filter(
+    (b) => b.status === 'COMPLETED'
+  ).length;
+
+  const creditsEarned = workspace.ledgerEntries
+    .filter((entry) => entry.memberId === activeMember.id && entry.type === 'EARNING')
+    .reduce((sum, entry) => sum + entry.amount, 0);
 
   // Create Offer form state
   const [title, setTitle] = useState('');
@@ -69,16 +79,30 @@ export function MentorDesk({
   const [initialSlotInputs, setInitialSlotInputs] = useState<string[]>([
     defaultSlotLocalInput(26)
   ]);
+  const [formValidationError, setFormValidationError] = useState<string | null>(null);
 
   // Per-offer new slot datetime state
   const [slotStartByOffer, setSlotStartByOffer] = useState<Record<string, string>>({});
 
+  const titleInputRef = useRef<HTMLInputElement | null>(null);
+
+  const focusCreateOffer = () => {
+    titleInputRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    setTimeout(() => titleInputRef.current?.focus(), 160);
+  };
+
   const handleCreateOffer = async (e: FormEvent) => {
     e.preventDefault();
-    const tags = tagsText
-      .split(',')
-      .map((t) => t.trim())
-      .filter(Boolean);
+    setFormValidationError(null);
+
+    if (title.trim().length < 3) {
+      setFormValidationError('Skill title must be at least 3 characters.');
+      return;
+    }
+    if (description.trim().length < 10) {
+      setFormValidationError('Description must be at least 10 characters.');
+      return;
+    }
 
     const initialSlots = initialSlotInputs
       .map((localValue) => {
@@ -88,12 +112,22 @@ export function MentorDesk({
       })
       .filter((item): item is { startTime: string } => item !== null);
 
+    if (initialSlots.length === 0) {
+      setFormValidationError('At least one valid future time slot is required.');
+      return;
+    }
+
+    const tags = tagsText
+      .split(',')
+      .map((t) => t.trim())
+      .filter(Boolean);
+
     const ok = await onCreateOffer({
       mentorId: activeMember.id,
-      title,
-      category,
+      title: title.trim(),
+      category: category.trim(),
       level,
-      description,
+      description: description.trim(),
       durationMinutes,
       creditCost,
       tags,
@@ -122,28 +156,68 @@ export function MentorDesk({
 
   return (
     <section aria-labelledby="mentor-desk-heading" className="space-y-6">
-      <div className="rounded-2xl bg-[var(--ss-bg-surface)] border border-[var(--ss-border-subtle)] p-6 shadow-[var(--ss-shadow-card)] space-y-1.5">
-        <div className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[var(--ss-brand-primary)] bg-[var(--ss-bg-accent-soft)] px-3 py-1 rounded-full">
-          <GraduationCap className="w-3.5 h-3.5" />
-          <span>Mentor Desk</span>
+      {/* Studio Header */}
+      <div className="rounded-2xl bg-[var(--ss-bg-surface)] border border-[var(--ss-border-subtle)] p-5 sm:p-6 shadow-[var(--ss-shadow-card)] space-y-5">
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+          <div className="space-y-1">
+            <div className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[var(--ss-brand-primary)] bg-[var(--ss-bg-lime-soft)] px-3 py-1 rounded-full">
+              <GraduationCap className="w-3.5 h-3.5" />
+              <span>Mentor Desk</span>
+            </div>
+            <h1 id="mentor-desk-heading" className="text-2xl sm:text-3xl font-extrabold tracking-tight">
+              Share your knowledge.
+            </h1>
+            <p className="text-sm text-[var(--ss-ink-secondary)]">
+              Turn what you know into opportunities for others. Acting as{' '}
+              <strong>{activeMember.name}</strong>.
+            </p>
+          </div>
+
+          <button
+            type="button"
+            onClick={focusCreateOffer}
+            className="inline-flex items-center justify-center gap-2 rounded-xl bg-[var(--ss-brand-primary)] hover:bg-[var(--ss-brand-primary-hover)] text-white px-5 py-2.5 text-sm font-semibold transition cursor-pointer shrink-0"
+          >
+            <Plus className="w-4 h-4 text-[var(--ss-accent-lime)]" />
+            <span>Create Offer</span>
+          </button>
         </div>
-        <h1 id="mentor-desk-heading" className="text-2xl font-extrabold tracking-tight">
-          Teach as {activeMember.name} & Earn Time Credits
-        </h1>
-        <p className="text-sm text-[var(--ss-ink-secondary)]">
-          Publish 30- or 60-minute skill offers (1–5 credits) with at least one future time slot,
-          manage upcoming learner bookings, and complete started sessions to earn credits.
-        </p>
+
+        {/* Live Mentor Metrics */}
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+          <div className="rounded-xl bg-[var(--ss-bg-canvas)] border border-[var(--ss-border-subtle)] p-3.5">
+            <div className="text-xs text-[var(--ss-ink-secondary)]">Published Offers</div>
+            <div className="text-2xl font-extrabold tabular-nums mt-0.5">{myOffers.length}</div>
+          </div>
+          <div className="rounded-xl bg-[var(--ss-bg-canvas)] border border-[var(--ss-border-subtle)] p-3.5">
+            <div className="text-xs text-[var(--ss-ink-secondary)]">Incoming Bookings</div>
+            <div className="text-2xl font-extrabold tabular-nums mt-0.5">
+              {mentorBookings.length}
+            </div>
+          </div>
+          <div className="rounded-xl bg-[var(--ss-bg-canvas)] border border-[var(--ss-border-subtle)] p-3.5">
+            <div className="text-xs text-[var(--ss-ink-secondary)]">Completed Sessions</div>
+            <div className="text-2xl font-extrabold tabular-nums mt-0.5 text-[var(--ss-brand-primary)]">
+              {completedMentorSessionsCount}
+            </div>
+          </div>
+          <div className="rounded-xl bg-[var(--ss-bg-canvas)] border border-[var(--ss-border-subtle)] p-3.5">
+            <div className="text-xs text-[var(--ss-ink-secondary)]">Credits Earned</div>
+            <div className="text-2xl font-extrabold tabular-nums mt-0.5 text-[var(--ss-success)]">
+              +{creditsEarned}
+            </div>
+          </div>
+        </div>
       </div>
 
-      {/* Bookings on Selected Mentor's Offers (Sorted by Start Time) */}
-      <div className="rounded-2xl bg-[var(--ss-bg-surface)] border border-[var(--ss-border-subtle)] p-6 shadow-[var(--ss-shadow-card)] space-y-4">
+      {/* Incoming Bookings (Sorted Chronologically) */}
+      <div className="rounded-2xl bg-[var(--ss-bg-surface)] border border-[var(--ss-border-subtle)] p-5 sm:p-6 shadow-[var(--ss-shadow-card)] space-y-4">
         <div className="flex items-center justify-between">
           <h2 className="text-lg font-bold flex items-center gap-2">
             <CalendarCheck className="w-5 h-5 text-[var(--ss-brand-primary)]" />
-            <span>Bookings on Your Offers ({mentorBookings.length})</span>
+            <span>Incoming Bookings ({mentorBookings.length})</span>
           </h2>
-          <span className="text-xs text-[var(--ss-ink-muted)]">Sorted by start time</span>
+          <span className="text-xs text-[var(--ss-ink-secondary)]">Chronological order</span>
         </div>
 
         {mentorBookings.length === 0 ? (
@@ -154,34 +228,39 @@ export function MentorDesk({
           <div className="space-y-3">
             {mentorBookings.map((booking) => {
               const learnerName = getMemberName(workspace.members, booking.learnerId);
-              const hasStarted = nowMs > Date.parse(booking.startTime);
+              const startMs = Date.parse(booking.startTime);
+              const hasStarted = nowMs > startMs;
+
               return (
                 <div
                   key={booking.id}
-                  className="rounded-xl bg-[var(--ss-bg-muted)] border border-[var(--ss-border-subtle)] p-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3"
+                  data-testid={`mentor-booking-${booking.id}`}
+                  className="rounded-xl bg-[var(--ss-bg-canvas)] border border-[var(--ss-border-subtle)] p-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3"
                 >
                   <div className="space-y-1">
                     <div className="flex flex-wrap items-center gap-2 text-xs">
-                      <span className="font-bold px-2 py-0.5 rounded-full bg-white border border-[var(--ss-border-subtle)]">
+                      <span className="font-bold px-2.5 py-0.5 rounded-full bg-white border border-[var(--ss-border-subtle)]">
                         {booking.status}
                       </span>
-                      <span className="inline-flex items-center gap-1 font-bold text-[var(--ss-credit-gold)]">
+                      <span className="inline-flex items-center gap-1 font-bold text-[var(--ss-credit-gold-ink)] tabular-nums">
                         <Coins className="w-3.5 h-3.5" />
                         {booking.creditCost} credits
                       </span>
                       {booking.status === 'BOOKED' && (
                         <span
-                          className={`font-semibold px-2 py-0.5 rounded-full ${
+                          className={`font-semibold px-2.5 py-0.5 rounded-full ${
                             hasStarted
-                              ? 'bg-emerald-100 text-emerald-800'
-                              : 'bg-amber-100 text-amber-800'
+                              ? 'bg-[var(--ss-success-bg)] text-[var(--ss-success)]'
+                              : 'bg-[var(--ss-warning-bg)] text-[var(--ss-warning)]'
                           }`}
                         >
-                          {hasStarted ? 'Started — Ready to Complete' : 'Upcoming'}
+                          {hasStarted ? 'Started — Eligible for Completion' : 'Scheduled Future'}
                         </span>
                       )}
                     </div>
-                    <div className="font-bold text-sm">{booking.skillTitle}</div>
+                    <div className="font-bold text-sm text-[var(--ss-ink-primary)]">
+                      {booking.skillTitle}
+                    </div>
                     <div className="text-xs text-[var(--ss-ink-secondary)]">
                       Learner: <strong>{learnerName}</strong> ·{' '}
                       {formatSlotWindow(booking.startTime, booking.endTime)}
@@ -189,15 +268,23 @@ export function MentorDesk({
                   </div>
 
                   {booking.status === 'BOOKED' && (
-                    <button
-                      type="button"
-                      disabled={mutating}
-                      onClick={() => void onCompleteBooking(booking.id)}
-                      className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-700 text-white text-xs sm:text-sm font-semibold hover:bg-emerald-800 transition cursor-pointer disabled:opacity-50 shrink-0"
-                    >
-                      <CheckCircle2 className="w-4 h-4" />
-                      <span>Complete & Earn {booking.creditCost} cr</span>
-                    </button>
+                    <div className="flex flex-col items-start sm:items-end gap-1 shrink-0">
+                      <button
+                        type="button"
+                        disabled={mutating || !hasStarted}
+                        onClick={() => void onCompleteBooking(booking.id)}
+                        className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-[var(--ss-brand-primary)] text-white text-xs sm:text-sm font-semibold hover:bg-[var(--ss-brand-primary-hover)] transition cursor-pointer disabled:bg-[var(--ss-bg-muted)] disabled:text-[var(--ss-ink-secondary)] disabled:cursor-not-allowed"
+                      >
+                        <CheckCircle2 className="w-4 h-4 text-[var(--ss-accent-lime)]" />
+                        <span>Complete & Earn {booking.creditCost} cr</span>
+                      </button>
+                      {!hasStarted && (
+                        <span className="text-[11px] text-[var(--ss-ink-secondary)] inline-flex items-center gap-1">
+                          <Clock className="w-3 h-3" />
+                          Unavailable until session starts
+                        </span>
+                      )}
+                    </div>
                   )}
                 </div>
               );
@@ -210,18 +297,29 @@ export function MentorDesk({
         {/* Publish Offer Form */}
         <form
           onSubmit={handleCreateOffer}
-          className="lg:col-span-5 rounded-2xl bg-[var(--ss-bg-surface)] border border-[var(--ss-border-subtle)] p-6 shadow-[var(--ss-shadow-card)] space-y-4"
+          className="lg:col-span-5 rounded-2xl bg-[var(--ss-bg-surface)] border border-[var(--ss-border-subtle)] p-5 sm:p-6 shadow-[var(--ss-shadow-card)] space-y-4"
         >
           <h2 className="text-lg font-bold flex items-center gap-2">
             <Plus className="w-5 h-5 text-[var(--ss-brand-primary)]" />
-            <span>Publish New Skill Offer</span>
+            <span>Create Offer</span>
           </h2>
+
+          {formValidationError && (
+            <div
+              role="alert"
+              className="rounded-xl bg-[var(--ss-danger-bg)] border border-[var(--ss-danger-border)] p-3 text-xs text-[var(--ss-danger)] flex items-start gap-2"
+            >
+              <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+              <span>{formValidationError}</span>
+            </div>
+          )}
 
           <div className="space-y-1">
             <label htmlFor="offer-title" className="block text-xs font-semibold uppercase">
-              Session Title
+              Skill Title
             </label>
             <input
+              ref={titleInputRef}
               id="offer-title"
               type="text"
               required
@@ -239,14 +337,21 @@ export function MentorDesk({
               <label htmlFor="offer-category" className="block text-xs font-semibold uppercase">
                 Category
               </label>
-              <input
+              <select
                 id="offer-category"
-                type="text"
-                required
                 value={category}
                 onChange={(e) => setCategory(e.target.value)}
                 className="w-full rounded-xl border border-[var(--ss-border-subtle)] bg-[var(--ss-bg-canvas)] px-3 py-2 text-sm"
-              />
+              >
+                <option value="Programming">Programming</option>
+                <option value="Web & UI">Web & UI</option>
+                <option value="Design">Design</option>
+                <option value="Developer Tools">Developer Tools</option>
+                <option value="Communication">Communication</option>
+                <option value="Data & Analytics">Data & Analytics</option>
+                <option value="Creative Arts">Creative Arts</option>
+                <option value="Career">Career</option>
+              </select>
             </div>
 
             <div className="space-y-1">
@@ -304,7 +409,7 @@ export function MentorDesk({
           <div className="space-y-2">
             <div className="flex items-center justify-between">
               <label className="block text-xs font-semibold uppercase">
-                Initial Future Slots (At least 1 required)
+                Initial Future Slots (≥ 1 required)
               </label>
               <button
                 type="button"
@@ -341,7 +446,7 @@ export function MentorDesk({
                         setInitialSlotInputs((prev) => prev.filter((_, i) => i !== idx))
                       }
                       aria-label="Remove initial slot"
-                      className="p-1.5 text-red-700 hover:bg-red-50 rounded-lg cursor-pointer"
+                      className="p-1.5 text-[var(--ss-danger)] hover:bg-[var(--ss-danger-bg)] rounded-lg cursor-pointer"
                     >
                       <Trash2 className="w-4 h-4" />
                     </button>
@@ -396,7 +501,7 @@ export function MentorDesk({
 
           {myOffers.length === 0 ? (
             <div className="rounded-2xl bg-[var(--ss-bg-surface)] border border-dashed border-[var(--ss-border-strong)] p-8 text-center text-sm text-[var(--ss-ink-secondary)]">
-              {activeMember.name} has not published any offers yet. Use the form on the left to
+              {activeMember.name} has not published any offers yet. Use the Create Offer studio to
               publish one.
             </div>
           ) : (
@@ -413,19 +518,22 @@ export function MentorDesk({
                     <div className="space-y-1">
                       <div className="flex items-center gap-2">
                         <span
-                          className={`text-xs font-bold px-2.5 py-0.5 rounded-full ${
+                          className={`text-xs font-bold px-2.5 py-0.5 rounded-full border ${
                             offer.status === 'ACTIVE'
-                              ? 'bg-emerald-50 text-emerald-800 border border-emerald-200'
-                              : 'bg-slate-100 text-slate-700 border border-slate-300'
+                              ? 'bg-[var(--ss-success-bg)] text-[var(--ss-success)] border-[var(--ss-success-border)]'
+                              : 'bg-[var(--ss-cancelled-bg)] text-[var(--ss-cancelled)] border-[var(--ss-cancelled-border)]'
                           }`}
                         >
                           {offer.status}
                         </span>
-                        <span className="text-xs text-[var(--ss-ink-muted)] tabular-nums">
-                          {offer.durationMinutes} min · {offer.creditCost} credits
+                        <span className="text-xs text-[var(--ss-ink-secondary)] tabular-nums">
+                          {offer.category} · {offer.level} · {offer.durationMinutes}m ·{' '}
+                          {offer.creditCost} cr
                         </span>
                       </div>
-                      <h3 className="text-base font-bold">{offer.title}</h3>
+                      <h3 className="text-base font-bold text-[var(--ss-ink-primary)]">
+                        {offer.title}
+                      </h3>
                     </div>
 
                     <button
@@ -455,7 +563,7 @@ export function MentorDesk({
 
                   {/* Slots List */}
                   <div className="space-y-2 pt-3 border-t border-[var(--ss-border-subtle)]">
-                    <div className="text-xs font-semibold uppercase tracking-wider text-[var(--ss-ink-muted)]">
+                    <div className="text-xs font-semibold uppercase tracking-wider text-[var(--ss-ink-secondary)]">
                       Time Slots ({offerSlots.length})
                     </div>
 
@@ -468,15 +576,15 @@ export function MentorDesk({
                         {offerSlots.map((slot) => (
                           <div
                             key={slot.id}
-                            className="flex items-center justify-between rounded-xl bg-[var(--ss-bg-muted)] px-3 py-2 text-xs sm:text-sm"
+                            className="flex items-center justify-between rounded-xl bg-[var(--ss-bg-canvas)] border border-[var(--ss-border-subtle)] px-3 py-2 text-xs sm:text-sm"
                           >
                             <span>{formatSlotWindow(slot.startTime, slot.endTime)}</span>
                             <div className="flex items-center gap-2">
                               <span
                                 className={`font-semibold px-2 py-0.5 rounded-full text-xs ${
                                   slot.status === 'OPEN'
-                                    ? 'bg-emerald-50 text-emerald-700'
-                                    : 'bg-blue-50 text-blue-700'
+                                    ? 'bg-[var(--ss-success-bg)] text-[var(--ss-success)]'
+                                    : 'bg-[var(--ss-pending-bg)] text-[var(--ss-pending)]'
                                 }`}
                               >
                                 {slot.status}
@@ -487,7 +595,7 @@ export function MentorDesk({
                                   disabled={mutating}
                                   onClick={() => void onDeleteSlot(slot.id)}
                                   aria-label="Delete open slot"
-                                  className="p-1 text-red-700 hover:bg-red-100 rounded-lg cursor-pointer disabled:opacity-50"
+                                  className="p-1 text-[var(--ss-danger)] hover:bg-[var(--ss-danger-bg)] rounded-lg cursor-pointer disabled:opacity-50"
                                 >
                                   <Trash2 className="w-3.5 h-3.5" />
                                 </button>
@@ -516,9 +624,9 @@ export function MentorDesk({
                         type="button"
                         disabled={mutating}
                         onClick={() => void handleAddSlot(offer.id)}
-                        className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-[var(--ss-ink-primary)] text-white text-xs font-semibold hover:bg-slate-800 transition cursor-pointer disabled:opacity-50"
+                        className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-[var(--ss-brand-primary)] text-white text-xs font-semibold hover:bg-[var(--ss-brand-primary-hover)] transition cursor-pointer disabled:opacity-50"
                       >
-                        <CalendarPlus className="w-3.5 h-3.5" />
+                        <CalendarPlus className="w-3.5 h-3.5 text-[var(--ss-accent-lime)]" />
                         <span>Add {offer.durationMinutes}m Slot</span>
                       </button>
                     </div>

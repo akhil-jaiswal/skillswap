@@ -1,13 +1,21 @@
-import { CalendarClock, Coins, ShieldCheck } from 'lucide-react';
+import {
+  AlertCircle,
+  ArrowRight,
+  CalendarClock,
+  CheckCircle2,
+  Coins,
+  ShieldCheck
+} from 'lucide-react';
 import { useState, type FormEvent } from 'react';
-import type { BookSessionPayload, Member, WorkspaceState } from '../types/skillswap.ts';
+import type { BookingMutationResult } from '../hooks/useWorkspace.ts';
+import type { Booking, BookSessionPayload, Member, WorkspaceState } from '../types/skillswap.ts';
 import { formatSlotWindow, getOpenFutureSlots } from './formatters.ts';
 
 interface SessionBookingHubProps {
   workspace: WorkspaceState;
   activeMember: Member;
   mutating: boolean;
-  onConfirmBooking: (payload: BookSessionPayload) => Promise<boolean>;
+  onConfirmBooking: (payload: BookSessionPayload) => Promise<BookingMutationResult>;
   onNavigateToSessions: () => void;
 }
 
@@ -40,26 +48,41 @@ export function SessionBookingHub({
     : (openSlotsForOffer[0]?.id ?? '');
 
   const [note, setNote] = useState('');
+  const [inlineError, setInlineError] = useState<string | null>(null);
+  const [confirmedReceipt, setConfirmedReceipt] = useState<{
+    booking: Booking;
+    updatedCredits: number;
+  } | null>(null);
+
+  const activeBookingsCount = workspace.bookings.filter(
+    (b) => b.learnerId === activeMember.id && b.status === 'BOOKED'
+  ).length;
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
-    if (!selectedOffer || !resolvedSlotId) return;
-    const ok = await onConfirmBooking({
+    if (!selectedOffer || !resolvedSlotId || mutating) return;
+    setInlineError(null);
+    const res = await onConfirmBooking({
       learnerId: activeMember.id,
       offerId: selectedOffer.id,
       slotId: resolvedSlotId,
       note
     });
-    if (ok) {
+    if (res.ok) {
       setNote('');
-      onNavigateToSessions();
+      setConfirmedReceipt({
+        booking: res.booking,
+        updatedCredits: res.updatedAvailableCredits
+      });
+    } else {
+      setInlineError(res.error);
     }
   };
 
   return (
     <section aria-labelledby="booking-hub-heading" className="space-y-6">
       <div className="rounded-2xl bg-[var(--ss-bg-surface)] border border-[var(--ss-border-subtle)] p-6 shadow-[var(--ss-shadow-card)] space-y-2">
-        <div className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[var(--ss-brand-primary)] bg-[var(--ss-bg-accent-soft)] px-3 py-1 rounded-full">
+        <div className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[var(--ss-brand-primary)] bg-[var(--ss-bg-lime-soft)] px-3 py-1 rounded-full">
           <CalendarClock className="w-3.5 h-3.5" />
           <span>Session Booking</span>
         </div>
@@ -68,9 +91,32 @@ export function SessionBookingHub({
         </h1>
         <p className="text-sm text-[var(--ss-ink-secondary)]">
           Booking as <strong>{activeMember.name}</strong> ({activeMember.availableCredits}{' '}
-          available credits). Max 3 active bookings and no overlapping time windows permitted.
+          available · {activeBookingsCount}/3 active bookings).
         </p>
       </div>
+
+      {confirmedReceipt && (
+        <div className="rounded-2xl bg-[var(--ss-success-bg)] border border-[var(--ss-success-border)] p-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+          <div className="space-y-1">
+            <div className="flex items-center gap-2 font-bold text-[var(--ss-success)]">
+              <CheckCircle2 className="w-5 h-5" />
+              <span>Booking Confirmed ({confirmedReceipt.booking.id})</span>
+            </div>
+            <p className="text-sm text-[var(--ss-ink-primary)]">
+              Held -{confirmedReceipt.booking.creditCost} credits · Updated balance:{' '}
+              <strong>{confirmedReceipt.updatedCredits} credits</strong>
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={onNavigateToSessions}
+            className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-[var(--ss-brand-primary)] text-white text-sm font-semibold cursor-pointer shrink-0"
+          >
+            <span>View My Sessions</span>
+            <ArrowRight className="w-4 h-4 text-[var(--ss-accent-lime)]" />
+          </button>
+        </div>
+      )}
 
       {bookableOffers.length === 0 ? (
         <div className="rounded-2xl bg-[var(--ss-bg-surface)] border border-dashed border-[var(--ss-border-strong)] p-10 text-center space-y-2">
@@ -80,11 +126,18 @@ export function SessionBookingHub({
           </p>
         </div>
       ) : (
-        <form
-          onSubmit={handleSubmit}
-          className="grid grid-cols-1 lg:grid-cols-5 gap-6 items-start"
-        >
+        <form onSubmit={handleSubmit} className="grid grid-cols-1 lg:grid-cols-5 gap-6 items-start">
           <div className="lg:col-span-3 rounded-2xl bg-[var(--ss-bg-surface)] border border-[var(--ss-border-subtle)] p-6 shadow-[var(--ss-shadow-card)] space-y-5">
+            {inlineError && (
+              <div
+                role="alert"
+                className="rounded-xl bg-[var(--ss-danger-bg)] border border-[var(--ss-danger-border)] p-3.5 flex items-start gap-2 text-sm text-[var(--ss-danger)]"
+              >
+                <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+                <span>{inlineError}</span>
+              </div>
+            )}
+
             <div className="space-y-2">
               <label htmlFor="hub-offer-select" className="block text-sm font-semibold">
                 1. Choose Skill Offer
@@ -92,7 +145,10 @@ export function SessionBookingHub({
               <select
                 id="hub-offer-select"
                 value={selectedOffer?.id ?? ''}
-                onChange={(e) => setSelectedOfferId(e.target.value)}
+                onChange={(e) => {
+                  setSelectedOfferId(e.target.value);
+                  setInlineError(null);
+                }}
                 className="w-full rounded-xl border border-[var(--ss-border-subtle)] bg-[var(--ss-bg-canvas)] px-3.5 py-2.5 text-sm font-medium"
               >
                 {bookableOffers.map((offer) => (
@@ -113,7 +169,7 @@ export function SessionBookingHub({
                       key={slot.id}
                       className={`flex items-center justify-between p-3 rounded-xl border cursor-pointer ${
                         resolvedSlotId === slot.id
-                          ? 'border-[var(--ss-brand-primary)] bg-[var(--ss-bg-accent-soft)]'
+                          ? 'border-[var(--ss-brand-primary)] bg-[var(--ss-bg-lime-soft)]/70'
                           : 'border-[var(--ss-border-subtle)]'
                       }`}
                     >
@@ -122,12 +178,15 @@ export function SessionBookingHub({
                           type="radio"
                           name="hubSlot"
                           checked={resolvedSlotId === slot.id}
-                          onChange={() => setSelectedSlotId(slot.id)}
+                          onChange={() => {
+                            setSelectedSlotId(slot.id);
+                            setInlineError(null);
+                          }}
                           className="accent-[var(--ss-brand-primary)]"
                         />
                         {formatSlotWindow(slot.startTime, slot.endTime)}
                       </span>
-                      <span className="text-xs font-semibold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full">
+                      <span className="text-xs font-semibold text-[var(--ss-success)] bg-[var(--ss-success-bg)] px-2 py-0.5 rounded-full">
                         OPEN
                       </span>
                     </label>
@@ -156,7 +215,7 @@ export function SessionBookingHub({
             <aside className="lg:col-span-2 rounded-2xl bg-[var(--ss-bg-surface)] border border-[var(--ss-border-subtle)] p-6 shadow-[var(--ss-shadow-card)] space-y-4">
               <div className="flex items-center gap-2 text-sm font-bold text-[var(--ss-brand-primary)]">
                 <ShieldCheck className="w-4 h-4" />
-                <span>Credit Escrow Preview</span>
+                <span>4. Review & Confirm Escrow</span>
               </div>
               <div className="space-y-2 text-sm">
                 <div className="flex justify-between">
@@ -164,8 +223,12 @@ export function SessionBookingHub({
                   <span className="font-semibold">{selectedOffer.mentorName}</span>
                 </div>
                 <div className="flex justify-between tabular-nums">
+                  <span className="text-[var(--ss-ink-secondary)]">Active Bookings</span>
+                  <span className="font-semibold">{activeBookingsCount} / 3</span>
+                </div>
+                <div className="flex justify-between tabular-nums">
                   <span className="text-[var(--ss-ink-secondary)]">Session Cost</span>
-                  <span className="font-bold text-[var(--ss-credit-gold)] inline-flex items-center gap-1">
+                  <span className="font-bold text-[var(--ss-credit-gold-ink)] inline-flex items-center gap-1">
                     <Coins className="w-3.5 h-3.5" />
                     {selectedOffer.creditCost} credits
                   </span>
@@ -175,8 +238,8 @@ export function SessionBookingHub({
                   <span className="font-semibold">{activeMember.availableCredits} credits</span>
                 </div>
                 <div className="flex justify-between tabular-nums pt-2 border-t border-[var(--ss-border-subtle)]">
-                  <span className="font-semibold">Remaining Available</span>
-                  <span className="font-bold">
+                  <span className="font-semibold">Balance After Booking</span>
+                  <span className="font-bold text-[var(--ss-brand-primary)]">
                     {activeMember.availableCredits - selectedOffer.creditCost} credits
                   </span>
                 </div>

@@ -1,4 +1,15 @@
-import { ArrowDownLeft, ArrowUpRight, Coins, Lock, ShieldCheck, Wallet } from 'lucide-react';
+import {
+  AlertTriangle,
+  ArrowDownLeft,
+  ArrowUpRight,
+  CheckCircle2,
+  Coins,
+  Lock,
+  RotateCcw,
+  ShieldCheck,
+  Wallet
+} from 'lucide-react';
+import { useMemo, useState } from 'react';
 import type { LedgerEntryType, Member, WorkspaceState } from '../types/skillswap.ts';
 import { formatTimestamp } from './formatters.ts';
 
@@ -7,33 +18,73 @@ interface CreditWalletProps {
   activeMember: Member;
 }
 
-const ENTRY_LABELS: Record<LedgerEntryType, { label: string; badgeClass: string }> = {
+type LedgerFilter = 'ALL' | LedgerEntryType;
+
+const ENTRY_CONFIG: Record<
+  LedgerEntryType,
+  { label: string; badgeClass: string; icon: typeof ArrowUpRight; iconBg: string }
+> = {
   BOOKING: {
-    label: 'Booking Debit',
-    badgeClass: 'bg-amber-50 text-amber-800 border-amber-200'
+    label: 'Booking',
+    badgeClass:
+      'bg-[var(--ss-warning-bg)] text-[var(--ss-warning)] border-[var(--ss-warning-border)]',
+    icon: ArrowUpRight,
+    iconBg: 'bg-[var(--ss-warning-bg)] text-[var(--ss-warning)]'
   },
   REFUND: {
-    label: 'Cancellation Refund',
-    badgeClass: 'bg-blue-50 text-blue-800 border-blue-200'
+    label: 'Refund',
+    badgeClass:
+      'bg-[var(--ss-pending-bg)] text-[var(--ss-pending)] border-[var(--ss-pending-border)]',
+    icon: RotateCcw,
+    iconBg: 'bg-[var(--ss-pending-bg)] text-[var(--ss-pending)]'
   },
   EARNING: {
-    label: 'Mentor Earning',
-    badgeClass: 'bg-emerald-50 text-emerald-800 border-emerald-200'
+    label: 'Earning',
+    badgeClass:
+      'bg-[var(--ss-success-bg)] text-[var(--ss-success)] border-[var(--ss-success-border)]',
+    icon: ArrowDownLeft,
+    iconBg: 'bg-[var(--ss-success-bg)] text-[var(--ss-success)]'
   }
 };
 
 export function CreditWallet({ workspace, activeMember }: CreditWalletProps) {
-  const memberEntries = workspace.ledgerEntries.filter(
-    (entry) => entry.memberId === activeMember.id
+  const [ledgerFilter, setLedgerFilter] = useState<LedgerFilter>('ALL');
+
+  const memberEntries = useMemo(
+    () => workspace.ledgerEntries.filter((entry) => entry.memberId === activeMember.id),
+    [activeMember.id, workspace.ledgerEntries]
   );
 
-  const totalEarned = memberEntries
-    .filter((entry) => entry.type === 'EARNING')
-    .reduce((sum, entry) => sum + entry.amount, 0);
+  const filteredEntries = useMemo(() => {
+    if (ledgerFilter === 'ALL') return memberEntries;
+    return memberEntries.filter((entry) => entry.type === ledgerFilter);
+  }, [ledgerFilter, memberEntries]);
 
-  const totalNetSpent = memberEntries
-    .filter((entry) => entry.type === 'BOOKING' || entry.type === 'REFUND')
-    .reduce((sum, entry) => sum + entry.amount, 0);
+  const creditsEarned = useMemo(
+    () =>
+      memberEntries
+        .filter((entry) => entry.type === 'EARNING')
+        .reduce((sum, entry) => sum + entry.amount, 0),
+    [memberEntries]
+  );
+
+  const creditsSpent = useMemo(
+    () =>
+      Math.abs(
+        memberEntries
+          .filter((entry) => entry.type === 'BOOKING')
+          .reduce((sum, entry) => sum + entry.amount, 0)
+      ),
+    [memberEntries]
+  );
+
+  const creditsRefunded = useMemo(
+    () =>
+      memberEntries
+        .filter((entry) => entry.type === 'REFUND')
+        .reduce((sum, entry) => sum + entry.amount, 0),
+    [memberEntries]
+  );
 
   const workspaceWalletTotal = workspace.members.reduce(
     (sum, member) => sum + member.availableCredits,
@@ -43,163 +94,283 @@ export function CreditWallet({ workspace, activeMember }: CreditWalletProps) {
     .filter((booking) => booking.status === 'BOOKED')
     .reduce((sum, booking) => sum + booking.creditCost, 0);
   const workspaceIssuedTotal = workspace.members.length * workspace.initialCreditsPerMember;
+  const accountingDifference =
+    workspaceWalletTotal + workspaceHeldTotal + workspace.cancellationReserve - workspaceIssuedTotal;
+  const isReconciled = accountingDifference === 0;
 
   return (
     <section aria-labelledby="wallet-heading" className="space-y-6">
-      <div className="rounded-2xl bg-[var(--ss-bg-surface)] border border-[var(--ss-border-subtle)] p-6 shadow-[var(--ss-shadow-card)] flex flex-col md:flex-row md:items-center md:justify-between gap-4">
-        <div className="space-y-1.5">
-          <div className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[var(--ss-credit-gold)] bg-[var(--ss-bg-amber-soft)] px-3 py-1 rounded-full">
-            <Wallet className="w-3.5 h-3.5" />
-            <span>Credit Wallet</span>
+      {/* Page Header */}
+      <div className="space-y-1">
+        <div className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[var(--ss-brand-primary)] bg-[var(--ss-bg-lime-soft)] px-3 py-1 rounded-full">
+          <Wallet className="w-3.5 h-3.5" />
+          <span>Credit Wallet</span>
+        </div>
+        <h1 id="wallet-heading" className="text-2xl sm:text-3xl font-extrabold tracking-tight">
+          Time-Credit Wallet & Ledger
+        </h1>
+        <p className="text-sm text-[var(--ss-ink-secondary)]">
+          Every member starts with {workspace.initialCreditsPerMember} time credits. Balances are
+          computed directly from persisted PostgreSQL ledger entries.
+        </p>
+      </div>
+
+      {/* Signature Wallet Card + 3 Metrics */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
+        <div className="lg:col-span-5 rounded-2xl bg-[var(--ss-brand-primary)] text-white p-6 shadow-[var(--ss-shadow-card)] flex flex-col justify-between gap-6 relative overflow-hidden">
+          <div className="flex items-start justify-between gap-3">
+            <div className="space-y-0.5">
+              <div className="text-xs font-semibold uppercase tracking-wider text-[var(--ss-accent-lime)]">
+                Time-Credit Account
+              </div>
+              <div className="text-lg font-bold font-display">{activeMember.name}</div>
+              <div className="text-xs text-white/75">{activeMember.headline}</div>
+            </div>
+            <span className="inline-flex items-center gap-1 rounded-full bg-white/10 border border-white/15 px-3 py-1 text-xs font-semibold text-[var(--ss-accent-lime)]">
+              <Coins className="w-3.5 h-3.5 text-[var(--ss-credit-gold)]" />
+              Time Credits
+            </span>
           </div>
-          <h1 id="wallet-heading" className="text-2xl font-extrabold tracking-tight">
-            {activeMember.name} — Time-Credit Ledger
-          </h1>
-          <p className="text-sm text-[var(--ss-ink-secondary)]">
-            Every member starts with {workspace.initialCreditsPerMember} initial credits. Balance ={' '}
-            {workspace.initialCreditsPerMember} + sum(ledger amounts).
-          </p>
+
+          <div className="flex flex-wrap items-end justify-between gap-4 pt-2 border-t border-white/15">
+            <div>
+              <div className="text-xs text-white/75">Available Credits</div>
+              <div
+                data-testid="wallet-available-balance"
+                className="text-4xl font-extrabold tabular-nums font-display tracking-tight"
+              >
+                {activeMember.availableCredits}
+              </div>
+            </div>
+
+            <div className="rounded-xl bg-white/10 border border-white/15 px-4 py-2.5 text-right">
+              <div className="text-[11px] text-white/75 flex items-center justify-end gap-1">
+                <Lock className="w-3 h-3 text-[var(--ss-credit-gold)]" />
+                <span>Held in Escrow</span>
+              </div>
+              <div
+                data-testid="wallet-held-balance"
+                className="text-xl font-extrabold tabular-nums text-[var(--ss-accent-lime)]"
+              >
+                {activeMember.escrowCredits}
+              </div>
+            </div>
+          </div>
         </div>
 
-        <div className="rounded-xl bg-[var(--ss-bg-accent-soft)] border border-teal-200 px-4 py-3 text-xs text-[var(--ss-brand-primary)] max-w-sm space-y-1">
-          <div className="flex items-center gap-1.5 font-bold">
-            <ShieldCheck className="w-4 h-4 shrink-0" />
-            <span>Workspace Accounting Conservation</span>
+        <div className="lg:col-span-7 grid grid-cols-1 sm:grid-cols-3 gap-4">
+          <div className="rounded-2xl bg-[var(--ss-bg-surface)] border border-[var(--ss-border-subtle)] p-5 shadow-[var(--ss-shadow-card)] flex flex-col justify-between">
+            <div className="flex items-center justify-between text-xs font-semibold text-[var(--ss-ink-secondary)]">
+              <span>Credits Earned</span>
+              <span className="p-2 rounded-lg bg-[var(--ss-success-bg)] text-[var(--ss-success)]">
+                <ArrowDownLeft className="w-4 h-4" />
+              </span>
+            </div>
+            <div>
+              <div
+                data-testid="wallet-metric-earned"
+                className="text-3xl font-extrabold tabular-nums text-[var(--ss-success)]"
+              >
+                +{creditsEarned}
+              </div>
+              <p className="text-xs text-[var(--ss-ink-secondary)] mt-1">
+                Released from completed mentoring
+              </p>
+            </div>
           </div>
-          <p className="tabular-nums">
-            Wallets ({workspaceWalletTotal}) + Held ({workspaceHeldTotal}) + Reserve (
-            {workspace.cancellationReserve}) = {workspaceIssuedTotal} Issued
-          </p>
+
+          <div className="rounded-2xl bg-[var(--ss-bg-surface)] border border-[var(--ss-border-subtle)] p-5 shadow-[var(--ss-shadow-card)] flex flex-col justify-between">
+            <div className="flex items-center justify-between text-xs font-semibold text-[var(--ss-ink-secondary)]">
+              <span>Credits Spent</span>
+              <span className="p-2 rounded-lg bg-[var(--ss-warning-bg)] text-[var(--ss-warning)]">
+                <ArrowUpRight className="w-4 h-4" />
+              </span>
+            </div>
+            <div>
+              <div
+                data-testid="wallet-metric-spent"
+                className="text-3xl font-extrabold tabular-nums text-[var(--ss-ink-primary)]"
+              >
+                {creditsSpent}
+              </div>
+              <p className="text-xs text-[var(--ss-ink-secondary)] mt-1">
+                Committed to peer sessions
+              </p>
+            </div>
+          </div>
+
+          <div className="rounded-2xl bg-[var(--ss-bg-surface)] border border-[var(--ss-border-subtle)] p-5 shadow-[var(--ss-shadow-card)] flex flex-col justify-between">
+            <div className="flex items-center justify-between text-xs font-semibold text-[var(--ss-ink-secondary)]">
+              <span>Credits Refunded</span>
+              <span className="p-2 rounded-lg bg-[var(--ss-pending-bg)] text-[var(--ss-pending)]">
+                <RotateCcw className="w-4 h-4" />
+              </span>
+            </div>
+            <div>
+              <div
+                data-testid="wallet-metric-refunded"
+                className="text-3xl font-extrabold tabular-nums text-[var(--ss-pending)]"
+              >
+                {creditsRefunded}
+              </div>
+              <p className="text-xs text-[var(--ss-ink-secondary)] mt-1">
+                Returned from cancellations
+              </p>
+            </div>
+          </div>
         </div>
       </div>
 
-      {/* Balance Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="rounded-2xl bg-[var(--ss-bg-surface)] border border-[var(--ss-border-subtle)] p-5 shadow-[var(--ss-shadow-card)]">
-          <div className="flex items-center justify-between text-xs font-semibold text-[var(--ss-ink-muted)]">
-            <span>Available Credits</span>
-            <Coins className="w-4 h-4 text-[var(--ss-brand-primary)]" />
+      {/* Credit Integrity & Reconciliation Panel */}
+      <div className="rounded-2xl bg-[var(--ss-bg-surface)] border border-[var(--ss-border-subtle)] p-5 sm:p-6 shadow-[var(--ss-shadow-card)] space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+          <div className="flex items-center gap-2">
+            <ShieldCheck className="w-5 h-5 text-[var(--ss-brand-primary)]" />
+            <h2 className="text-base font-bold">Credit Integrity & Conservation</h2>
           </div>
-          <div
-            data-testid="wallet-available-balance"
-            className="mt-2 text-3xl font-extrabold tabular-nums text-[var(--ss-brand-primary)]"
-          >
-            {activeMember.availableCredits}
-          </div>
-          <p className="mt-1 text-xs text-[var(--ss-ink-secondary)]">
-            Base {workspace.initialCreditsPerMember} + ledger delta
-          </p>
+
+          {isReconciled ? (
+            <span
+              data-testid="wallet-integrity-status"
+              className="inline-flex items-center gap-1.5 rounded-full bg-[var(--ss-success-bg)] border border-[var(--ss-success-border)] text-[var(--ss-success)] px-3 py-1 text-xs font-bold"
+            >
+              <CheckCircle2 className="w-3.5 h-3.5" />
+              All credits accounted for.
+            </span>
+          ) : (
+            <span
+              data-testid="wallet-integrity-status"
+              className="inline-flex items-center gap-1.5 rounded-full bg-[var(--ss-danger-bg)] border border-[var(--ss-danger-border)] text-[var(--ss-danger)] px-3 py-1 text-xs font-bold"
+            >
+              <AlertTriangle className="w-3.5 h-3.5" />
+              Accounting discrepancy detected ({accountingDifference > 0 ? '+' : ''}
+              {accountingDifference})
+            </span>
+          )}
         </div>
 
-        <div className="rounded-2xl bg-[var(--ss-bg-surface)] border border-[var(--ss-border-subtle)] p-5 shadow-[var(--ss-shadow-card)]">
-          <div className="flex items-center justify-between text-xs font-semibold text-[var(--ss-ink-muted)]">
-            <span>Held in Escrow</span>
-            <Lock className="w-4 h-4 text-[var(--ss-credit-gold)]" />
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 text-sm">
+          <div className="rounded-xl bg-[var(--ss-bg-canvas)] border border-[var(--ss-border-subtle)] p-3.5">
+            <div className="text-xs text-[var(--ss-ink-secondary)]">Issued Credits</div>
+            <div className="text-xl font-extrabold tabular-nums mt-0.5">{workspaceIssuedTotal}</div>
+            <div className="text-[11px] text-[var(--ss-ink-muted)]">
+              {workspace.members.length} members × {workspace.initialCreditsPerMember}
+            </div>
           </div>
-          <div
-            data-testid="wallet-held-balance"
-            className="mt-2 text-3xl font-extrabold tabular-nums text-[var(--ss-credit-gold)]"
-          >
-            {activeMember.escrowCredits}
-          </div>
-          <p className="mt-1 text-xs text-[var(--ss-ink-secondary)]">Locked in active bookings</p>
-        </div>
 
-        <div className="rounded-2xl bg-[var(--ss-bg-surface)] border border-[var(--ss-border-subtle)] p-5 shadow-[var(--ss-shadow-card)]">
-          <div className="flex items-center justify-between text-xs font-semibold text-[var(--ss-ink-muted)]">
-            <span>Earned as Mentor</span>
-            <ArrowDownLeft className="w-4 h-4 text-emerald-700" />
+          <div className="rounded-xl bg-[var(--ss-bg-canvas)] border border-[var(--ss-border-subtle)] p-3.5">
+            <div className="text-xs text-[var(--ss-ink-secondary)]">Member Wallets</div>
+            <div className="text-xl font-extrabold tabular-nums mt-0.5 text-[var(--ss-brand-primary)]">
+              {workspaceWalletTotal}
+            </div>
+            <div className="text-[11px] text-[var(--ss-ink-muted)]">Spendable across peers</div>
           </div>
-          <div className="mt-2 text-3xl font-extrabold tabular-nums text-emerald-700">
-            +{totalEarned}
-          </div>
-          <p className="mt-1 text-xs text-[var(--ss-ink-secondary)]">Released from completed sessions</p>
-        </div>
 
-        <div className="rounded-2xl bg-[var(--ss-bg-surface)] border border-[var(--ss-border-subtle)] p-5 shadow-[var(--ss-shadow-card)]">
-          <div className="flex items-center justify-between text-xs font-semibold text-[var(--ss-ink-muted)]">
-            <span>Net Learner Spend</span>
-            <ArrowUpRight className="w-4 h-4 text-slate-600" />
+          <div className="rounded-xl bg-[var(--ss-bg-canvas)] border border-[var(--ss-border-subtle)] p-3.5">
+            <div className="text-xs text-[var(--ss-ink-secondary)]">Held Session Credits</div>
+            <div className="text-xl font-extrabold tabular-nums mt-0.5 text-[var(--ss-credit-gold-ink)]">
+              {workspaceHeldTotal}
+            </div>
+            <div className="text-[11px] text-[var(--ss-ink-muted)]">Escrowed in BOOKED</div>
           </div>
-          <div className="mt-2 text-3xl font-extrabold tabular-nums">
-            {Math.abs(totalNetSpent)}
+
+          <div className="rounded-xl bg-[var(--ss-bg-canvas)] border border-[var(--ss-border-subtle)] p-3.5">
+            <div className="text-xs text-[var(--ss-ink-secondary)]">Cancellation Reserve</div>
+            <div className="text-xl font-extrabold tabular-nums mt-0.5">
+              {workspace.cancellationReserve}
+            </div>
+            <div className="text-[11px] text-[var(--ss-ink-muted)]">Late cancellation retain</div>
           </div>
-          <p className="mt-1 text-xs text-[var(--ss-ink-secondary)]">
-            Bookings net of refunds
-          </p>
         </div>
       </div>
 
-      {/* Ledger Table */}
+      {/* Transaction History */}
       <div className="rounded-2xl bg-[var(--ss-bg-surface)] border border-[var(--ss-border-subtle)] shadow-[var(--ss-shadow-card)] overflow-hidden">
-        <div className="px-6 py-4 border-b border-[var(--ss-border-subtle)] flex items-center justify-between">
-          <h2 className="text-base font-bold">Immutable Credit Ledger</h2>
-          <span className="text-xs font-mono text-[var(--ss-ink-muted)]">
-            {memberEntries.length} transactions
-          </span>
+        <div className="px-5 sm:px-6 py-4 border-b border-[var(--ss-border-subtle)] flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+          <div>
+            <h2 className="text-base font-bold">Transaction History</h2>
+            <p className="text-xs text-[var(--ss-ink-secondary)]">
+              {filteredEntries.length} of {memberEntries.length} ledger entries shown
+            </p>
+          </div>
+
+          <div className="flex flex-wrap gap-1.5" role="group" aria-label="Filter ledger entries">
+            {(['ALL', 'BOOKING', 'REFUND', 'EARNING'] as LedgerFilter[]).map((type) => (
+              <button
+                key={type}
+                type="button"
+                onClick={() => setLedgerFilter(type)}
+                className={`px-3 py-1 rounded-full text-xs font-semibold border transition cursor-pointer ${
+                  ledgerFilter === type
+                    ? 'bg-[var(--ss-brand-primary)] text-white border-[var(--ss-brand-primary)]'
+                    : 'bg-[var(--ss-bg-canvas)] text-[var(--ss-ink-secondary)] border-[var(--ss-border-subtle)] hover:text-[var(--ss-ink-primary)]'
+                }`}
+              >
+                {type === 'ALL' ? 'All' : ENTRY_CONFIG[type].label}
+              </button>
+            ))}
+          </div>
         </div>
 
-        {memberEntries.length === 0 ? (
+        {filteredEntries.length === 0 ? (
           <p className="p-6 text-sm text-[var(--ss-ink-secondary)]">
-            No booking, refund, or earning transactions yet. Starting balance is{' '}
-            {workspace.initialCreditsPerMember} credits.
+            {memberEntries.length === 0
+              ? `No booking, refund, or earning transactions yet. Initial balance is ${workspace.initialCreditsPerMember} credits.`
+              : 'No transactions match this filter.'}
           </p>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-left border-collapse text-sm">
-              <thead>
-                <tr className="bg-[var(--ss-bg-muted)] text-xs font-semibold uppercase tracking-wider text-[var(--ss-ink-muted)]">
-                  <th className="py-3 px-4">Type</th>
-                  <th className="py-3 px-4">Transaction & Booking Ref</th>
-                  <th className="py-3 px-4 text-right">Amount</th>
-                  <th className="py-3 px-4 text-right">Balance</th>
-                  <th className="py-3 px-4 text-right">Held</th>
-                  <th className="py-3 px-4 text-right">Timestamp</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-[var(--ss-border-subtle)]">
-                {memberEntries.map((entry) => {
-                  const badge = ENTRY_LABELS[entry.type];
-                  return (
-                    <tr key={entry.id} className="hover:bg-[var(--ss-bg-canvas)]/70">
-                      <td className="py-3 px-4 whitespace-nowrap">
+          <div className="divide-y divide-[var(--ss-border-subtle)]">
+            {filteredEntries.map((entry) => {
+              const cfg = ENTRY_CONFIG[entry.type];
+              const Icon = cfg.icon;
+              return (
+                <div
+                  key={entry.id}
+                  data-testid={`ledger-row-${entry.id}`}
+                  className="px-5 sm:px-6 py-3.5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 hover:bg-[var(--ss-bg-canvas)]/70"
+                >
+                  <div className="flex items-start gap-3 min-w-0">
+                    <span className={`p-2 rounded-xl shrink-0 mt-0.5 ${cfg.iconBg}`}>
+                      <Icon className="w-4 h-4" />
+                    </span>
+                    <div className="min-w-0 space-y-0.5">
+                      <div className="flex flex-wrap items-center gap-2">
                         <span
-                          className={`inline-block text-xs font-semibold px-2.5 py-0.5 rounded-full border ${badge.badgeClass}`}
+                          className={`text-[11px] font-bold px-2 py-0.5 rounded-full border ${cfg.badgeClass}`}
                         >
-                          {badge.label}
+                          {cfg.label}
                         </span>
-                      </td>
-                      <td className="py-3 px-4 text-[var(--ss-ink-primary)]">
-                        <div>{entry.description}</div>
-                        <div className="text-xs font-mono text-[var(--ss-ink-muted)]">
-                          Txn: {entry.id} · Booking: {entry.bookingId}
-                        </div>
-                      </td>
-                      <td
-                        className={`py-3 px-4 text-right font-bold tabular-nums whitespace-nowrap ${
+                        <span className="text-sm font-semibold text-[var(--ss-ink-primary)]">
+                          {entry.description}
+                        </span>
+                      </div>
+                      <div className="text-xs font-mono text-[var(--ss-ink-muted)] truncate">
+                        Txn: {entry.id} · Ref: {entry.bookingId} · {formatTimestamp(entry.createdAt)}
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center justify-between sm:justify-end gap-4 shrink-0 pl-11 sm:pl-0">
+                    <div className="text-right">
+                      <div
+                        className={`text-base font-extrabold tabular-nums ${
                           entry.amount > 0
-                            ? 'text-emerald-700'
+                            ? 'text-[var(--ss-success)]'
                             : entry.amount < 0
-                              ? 'text-amber-700'
-                              : 'text-[var(--ss-ink-muted)]'
+                              ? 'text-[var(--ss-warning)]'
+                              : 'text-[var(--ss-ink-secondary)]'
                         }`}
                       >
-                        {entry.amount > 0 ? `+${entry.amount}` : entry.amount}
-                      </td>
-                      <td className="py-3 px-4 text-right font-semibold tabular-nums">
-                        {entry.balanceAfter}
-                      </td>
-                      <td className="py-3 px-4 text-right tabular-nums text-[var(--ss-ink-muted)]">
-                        {entry.escrowAfter}
-                      </td>
-                      <td className="py-3 px-4 text-right text-xs text-[var(--ss-ink-muted)] whitespace-nowrap">
-                        {formatTimestamp(entry.createdAt)}
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
+                        {entry.amount > 0 ? `+${entry.amount}` : entry.amount} cr
+                      </div>
+                      <div className="text-[11px] text-[var(--ss-ink-secondary)] tabular-nums">
+                        Bal: {entry.balanceAfter} · Held: {entry.escrowAfter}
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
           </div>
         )}
       </div>

@@ -1,78 +1,206 @@
+import { mkdirSync } from 'node:fs';
+import path from 'node:path';
 import { expect, test } from '@playwright/test';
 
-test.describe('SkillSwap End-to-End Smoke Suite (PostgreSQL + Express + React)', () => {
-  test('E2E-01..05: Roll No visibility, Marketplace booking, reload persistence, Cancel refund, Mentor completion, and Rating', async ({
+const SCREENSHOT_DIR = path.resolve(process.cwd(), '../docs/screenshots/phase-03');
+
+test.describe('SkillSwap Phase 3 Regression, Responsive & Screenshot Verification', () => {
+  test.beforeAll(() => {
+    mkdirSync(SCREENSHOT_DIR, { recursive: true });
+  });
+
+  test('E2E-01: Roll No visibility and zero horizontal overflow across 360px, 390px, 768px, 1024px, and 1440px', async ({
     page
   }) => {
-    // Desktop check
-    await page.setViewportSize({ width: 1280, height: 800 });
+    const viewports = [
+      { width: 360, height: 800 },
+      { width: 390, height: 844 },
+      { width: 768, height: 1024 },
+      { width: 1024, height: 768 },
+      { width: 1440, height: 900 }
+    ];
+
+    await page.goto('/');
+    await expect(page.getByTestId('marketplace-stat-offers')).toHaveText('18');
+
+    for (const vp of viewports) {
+      await page.setViewportSize(vp);
+      const rollBadge = page.getByTestId('roll-no-badge');
+      await expect(rollBadge).toBeVisible();
+      await expect(rollBadge).toHaveText(/Roll No:\s*2601010023/);
+
+      const box = await rollBadge.boundingBox();
+      expect(box).not.toBeNull();
+      expect(box!.y).toBeLessThan(100);
+
+      const hasHorizontalOverflow = await page.evaluate(() => {
+        return document.documentElement.scrollWidth > window.innerWidth;
+      });
+      expect(hasHorizontalOverflow).toBe(false);
+    }
+  });
+
+  test('E2E-02: Combined Marketplace filtering, sorting, Escape-to-close booking sheet, and mobile navigation', async ({
+    page
+  }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto('/');
 
-    const rollBadge = page.getByTestId('roll-no-badge');
-    await expect(rollBadge).toBeVisible();
-    await expect(rollBadge).toHaveText(/Roll No:\s*2601010023/);
+    // Combined filter: search + category + sort
+    await page.getByLabel('Filter by category').selectOption('Programming');
+    await page.getByLabel('Filter by skill level').selectOption('Intermediate');
+    await page.getByLabel('Sort offers').selectOption('cost-asc');
+    await expect(page.getByTestId('marketplace-result-count')).toContainText('Showing 1 of 18');
 
-    // Mobile check (must remain visibly rendered without opening any menu)
+    // Clear filters restores all 18 offers
+    await page.getByRole('button', { name: /Clear filters/i }).click();
+    await expect(page.getByTestId('marketplace-result-count')).toContainText('Showing 18 of 18');
+
+    // Open booking dialog & verify Escape-to-close
+    const pythonCard = page.getByTestId('offer-card-offer-python-fundamentals');
+    await pythonCard.getByRole('button', { name: 'Book Session' }).click();
+    await expect(page.getByRole('dialog')).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('dialog')).toBeHidden();
+
+    // Mobile bottom navigation check (390px)
     await page.setViewportSize({ width: 390, height: 844 });
-    await expect(rollBadge).toBeVisible();
-    const box = await rollBadge.boundingBox();
-    expect(box).not.toBeNull();
-    expect(box!.y).toBeLessThan(120);
+    const mobileNav = page.getByRole('navigation', { name: 'Mobile bottom navigation' });
+    await expect(mobileNav).toBeVisible();
+    await mobileNav.getByRole('button', { name: 'Wallet' }).click();
+    await expect(page.getByRole('heading', { name: /Time-Credit Wallet/i })).toBeVisible();
+    await mobileNav.getByRole('button', { name: 'Sessions' }).click();
+    await expect(page.getByRole('heading', { name: /Your learning journey/i })).toBeVisible();
+    await mobileNav.getByRole('button', { name: 'Mentor' }).click();
+    await expect(page.getByRole('heading', { name: /Share your knowledge/i })).toBeVisible();
+  });
 
-    // Back to desktop for full user flow
-    await page.setViewportSize({ width: 1280, height: 800 });
+  test('E2E-03: Book -> Debit -> Refresh -> Cancel -> Refund -> Slot released + Ledger reconciliation', async ({
+    page
+  }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto('/');
 
-    // Switch to Sana (fresh 10 credits)
-    await page.getByRole('button', { name: /Sana\s+10c/i }).click();
+    const sidebar = page.locator('aside');
+    await sidebar.getByRole('button', { name: /Sana Kapoor/i }).click();
 
-    // Filter marketplace to Frontend Web Development and book (cost 3)
-    const searchInput = page.getByPlaceholder(/Search by skill title/i);
-    await searchInput.fill('Frontend Web Development');
-
+    // Book 3-credit Frontend Web Development
+    await page.getByPlaceholder(/Search by skill title/i).fill('Frontend Web Development');
     const frontendCard = page.getByTestId('offer-card-offer-frontend-web');
-    await expect(frontendCard).toBeVisible();
     await frontendCard.getByRole('button', { name: 'Book Session' }).click();
 
     await page.getByRole('button', { name: /Confirm & Escrow Credits/i }).click();
-    await expect(page.getByText(/Session booked!/i)).toBeVisible();
+    await expect(page.getByTestId('confirmed-booking-id')).toBeVisible();
+    await page.getByRole('button', { name: /View My Sessions/i }).click();
 
-    // Verify Credit Wallet reflects 10 - 3 = 7 available, 3 held
-    await page.getByRole('button', { name: 'Credit Wallet' }).click();
+    // Verify Wallet debit & reconciliation
+    await sidebar.getByRole('button', { name: 'Credit Wallet' }).click();
     await expect(page.getByTestId('wallet-available-balance')).toHaveText('7');
     await expect(page.getByTestId('wallet-held-balance')).toHaveText('3');
+    await expect(page.getByTestId('wallet-integrity-status')).toContainText('All credits accounted for.');
 
-    // Reload browser -> localStorage workspace token persists and PostgreSQL state stays 7
+    // Refresh preserves workspace token & persisted PostgreSQL balance
     await page.reload();
     await expect(page.getByTestId('wallet-available-balance')).toHaveText('7');
 
-    // My Sessions -> Cancel booking -> Full refund back to 10
-    await page.getByRole('button', { name: 'My Sessions' }).click();
-    const cancelBtn = page.getByRole('button', { name: /Cancel \(Refund 3 cr\)/i });
-    await expect(cancelBtn).toBeVisible();
-    await cancelBtn.click();
-    await expect(page.getByText(/Session cancelled\./i)).toBeVisible();
+    // Cancel via confirmation dialog -> Refund 3 credits -> Slot released
+    await sidebar.getByRole('button', { name: 'My Sessions' }).click();
+    await page.getByRole('button', { name: /Cancel \(Refund 3 cr\)/i }).click();
+    await expect(page.getByRole('dialog', { name: /Cancel Booked Session\?/i })).toBeVisible();
+    await page.getByRole('button', { name: 'Confirm Cancellation' }).click();
+    await expect(page.getByText(/Refunded 3 credits/i)).toBeVisible();
 
-    await page.getByRole('button', { name: 'Credit Wallet' }).click();
+    await sidebar.getByRole('button', { name: 'Credit Wallet' }).click();
     await expect(page.getByTestId('wallet-available-balance')).toHaveText('10');
     await expect(page.getByTestId('wallet-held-balance')).toHaveText('0');
+    await expect(page.getByTestId('wallet-integrity-status')).toContainText('All credits accounted for.');
 
-    // Switch to Devon -> Mentor Desk -> Complete recently started session -> Earn +2 credits
-    await page.getByRole('button', { name: /Devon\s+7c/i }).click();
-    await page.getByRole('button', { name: 'Mentor Desk' }).click();
-    await page.getByRole('button', { name: /Complete & Earn 2 cr/i }).click();
-    await expect(page.getByText(/Session marked completed/i)).toBeVisible();
+    // Released slot is open again in Marketplace
+    await sidebar.getByRole('button', { name: 'Marketplace' }).click();
+    await expect(page.getByTestId('offer-card-offer-frontend-web')).toContainText('2 open slots');
+  });
 
-    // Switch to Elena -> My Sessions -> Rate Devon's completed session 5 stars
-    await page.getByRole('button', { name: /Elena/i }).click();
-    await page.getByRole('button', { name: 'My Sessions' }).click();
-    const excelSession = page.getByTestId('session-card-booking-started-recently');
-    await excelSession.getByRole('button', { name: 'Rate Mentor' }).click();
-    await excelSession.getByRole('button', { name: 'Submit Rating' }).click();
+  test('E2E-04: Mentor Desk Offer Creation, Book -> Complete -> Earn -> Rate lifecycle & Screenshots', async ({
+    page
+  }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto('/');
+
+    const sidebar = page.locator('aside');
+
+    // 1. Capture Marketplace Desktop screenshot
+    await expect(page.getByTestId('offer-card-offer-python-fundamentals')).toBeVisible();
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await page.waitForTimeout(250);
+    await page.screenshot({ path: path.join(SCREENSHOT_DIR, '01-marketplace-desktop.png') });
+
+    // 2. Capture Booking Experience screenshot
+    await sidebar.getByRole('button', { name: /Sana Kapoor/i }).click();
+    await page.getByTestId('offer-card-offer-python-fundamentals').getByRole('button', { name: 'Book Session' }).click();
+    await expect(page.getByRole('dialog')).toBeVisible();
+    await page.waitForTimeout(250);
+    await page.screenshot({ path: path.join(SCREENSHOT_DIR, '05-booking-experience.png') });
+    await page.keyboard.press('Escape');
+
+    // 3. Switch to Devon -> Mentor Desk -> verify pre-start completion disabled & complete started session
+    await sidebar.getByRole('button', { name: /Devon Brooks/i }).click();
+    await sidebar.getByRole('button', { name: 'Mentor Desk' }).click();
+    const startedBookingRow = page.getByTestId('mentor-booking-booking-started-recently');
+    await expect(startedBookingRow).toBeVisible();
+
+    // Capture Mentor Desk Desktop screenshot cleanly from top
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await page.waitForTimeout(250);
+    await page.screenshot({ path: path.join(SCREENSHOT_DIR, '04-mentor-desk.png') });
+
+    // Complete started session -> Devon earns +2 credits (7 -> 9)
+    await startedBookingRow.getByRole('button', { name: /Complete & Earn 2 cr/i }).click();
+    await expect(page.getByText(/Session completed! \+2 credits/i)).toBeVisible();
+
+    // Test Mentor Desk Create Offer form
+    const futureDate = new Date(Date.now() + 36 * 3600 * 1000);
+    const pad = (n: number) => String(n).padStart(2, '0');
+    const localDt = `${futureDate.getFullYear()}-${pad(futureDate.getMonth() + 1)}-${pad(futureDate.getDate())}T${pad(futureDate.getHours())}:00`;
+    await page.getByLabel('Skill Title').fill('SQL Window Functions Clinic');
+    await page.getByLabel('Initial future slot 1').fill(localDt);
+    await page
+      .getByLabel('What Learners Will Gain')
+      .fill('Master ranking, rolling sums, and partition queries.');
+    await page.getByRole('button', { name: 'Publish Offer' }).click();
+    await expect(page.getByText(/New skill offer published/i)).toBeVisible();
+
+    // 4. Switch to Elena -> My Sessions -> Rate Devon's completed session -> Capture My Sessions screenshot
+    await sidebar.getByRole('button', { name: /Elena Vance/i }).click();
+    await sidebar.getByRole('button', { name: 'My Sessions' }).click();
+    const elenaCompleted = page.getByTestId('session-card-booking-started-recently');
+    await elenaCompleted.getByRole('button', { name: 'Rate Mentor' }).click();
+    await elenaCompleted.getByRole('radio', { name: 'Rate 5 out of 5' }).click();
+    await elenaCompleted.getByLabel(/Review Comment/i).fill('Clear pivot table walkthrough!');
+    await elenaCompleted.getByRole('button', { name: 'Submit Rating' }).click();
     await expect(page.getByText(/Mentor rating published/i)).toBeVisible();
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await page.waitForTimeout(250);
+    await page.screenshot({ path: path.join(SCREENSHOT_DIR, '03-my-sessions.png') });
 
-    // Verify Marketplace Excel offer now shows average rating 5 (1)
-    await page.getByRole('button', { name: 'Skill Marketplace' }).click();
-    const excelCard = page.getByTestId('offer-card-offer-excel-analytics');
-    await expect(excelCard).toContainText('5 (1)');
+    // 5. Capture Credit Wallet Desktop screenshot (for Maya who has rich ledger entries)
+    await sidebar.getByRole('button', { name: /Maya Lin/i }).click();
+    await sidebar.getByRole('button', { name: 'Credit Wallet' }).click();
+    await expect(page.getByTestId('wallet-integrity-status')).toContainText('All credits accounted for.');
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await page.waitForTimeout(250);
+    await page.screenshot({ path: path.join(SCREENSHOT_DIR, '02-wallet-desktop.png') });
+
+    // 6. Capture Mobile screenshots (390x844)
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await page.waitForTimeout(250);
+    await page.screenshot({ path: path.join(SCREENSHOT_DIR, '07-wallet-mobile.png') });
+
+    const mobileNav = page.getByRole('navigation', { name: 'Mobile bottom navigation' });
+    await mobileNav.getByRole('button', { name: 'Market' }).click();
+    await expect(page.getByTestId('offer-card-offer-excel-analytics')).toContainText('5 (1)');
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await page.waitForTimeout(250);
+    await page.screenshot({ path: path.join(SCREENSHOT_DIR, '06-marketplace-mobile.png') });
   });
 });

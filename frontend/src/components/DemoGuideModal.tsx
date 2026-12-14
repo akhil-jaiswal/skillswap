@@ -32,7 +32,7 @@ export function DemoGuideModal({ open, onClose, workspace }: DemoGuideModalProps
     <AnimatePresence>
       {open && (
         <div
-          className="fixed inset-0 z-[var(--ss-z-modal)] flex items-center justify-center p-4 bg-[#15251F]/55 backdrop-blur-xs"
+          className="fixed inset-0 z-[var(--ss-z-modal)] flex items-center justify-center p-4 bg-[#040b14]/75 backdrop-blur-sm"
           role="dialog"
           aria-modal="true"
           aria-labelledby="demo-guide-title"
@@ -42,13 +42,13 @@ export function DemoGuideModal({ open, onClose, workspace }: DemoGuideModalProps
             animate={{ opacity: 1, scale: 1 }}
             exit={{ opacity: 0, scale: 0.97 }}
             transition={{ duration: 0.16 }}
-            className="w-full max-w-2xl max-h-[88vh] rounded-2xl bg-[var(--ss-bg-surface)] border border-[var(--ss-border-subtle)] shadow-[var(--ss-shadow-elevated)] flex flex-col overflow-hidden"
+            className="ss-glass-elevated w-full max-w-2xl max-h-[88vh] rounded-2xl flex flex-col overflow-hidden"
           >
-            <div className="px-6 py-4 bg-[var(--ss-bg-canvas)] border-b border-[var(--ss-border-subtle)] flex items-center justify-between gap-3">
+            <div className="px-6 py-4 bg-[var(--ss-bg-surface-2)] border-b border-[var(--ss-border-subtle)] flex items-center justify-between gap-3">
               <div className="flex items-center gap-2.5">
                 <HelpCircle className="w-5 h-5 text-[var(--ss-brand-primary)]" />
                 <div>
-                  <h2 id="demo-guide-title" className="text-lg font-extrabold">
+                  <h2 id="demo-guide-title" className="text-lg font-extrabold text-[var(--ss-ink-primary)]">
                     How to Demo SkillSwap (Judge Walkthrough)
                   </h2>
                   <p className="text-xs text-[var(--ss-ink-secondary)]">
@@ -60,14 +60,14 @@ export function DemoGuideModal({ open, onClose, workspace }: DemoGuideModalProps
                 type="button"
                 onClick={onClose}
                 aria-label="Close demo guide"
-                className="p-1.5 rounded-lg hover:bg-[var(--ss-bg-muted)] cursor-pointer"
+                className="p-1.5 rounded-lg hover:bg-[var(--ss-bg-muted)] text-[var(--ss-ink-secondary)] cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
 
             <div className="p-6 overflow-y-auto space-y-4 text-sm">
-              <div className="rounded-xl bg-[var(--ss-bg-accent-soft)] border border-[var(--ss-brand-primary)]/20 p-3.5 flex items-start gap-2.5 text-xs">
+              <div className="rounded-xl bg-[var(--ss-bg-accent-soft)] border border-[var(--ss-border-strong)] p-3.5 flex items-start gap-2.5 text-xs text-[var(--ss-ink-primary)]">
                 <ShieldCheck className="w-4 h-4 text-[var(--ss-brand-primary)] shrink-0 mt-0.5" />
                 <span>
                   Every action executes real PostgreSQL transactions (`SELECT ... FOR UPDATE`).
@@ -76,7 +76,7 @@ export function DemoGuideModal({ open, onClose, workspace }: DemoGuideModalProps
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div className="rounded-xl bg-[var(--ss-bg-canvas)] border border-[var(--ss-border-subtle)] p-3.5 space-y-1">
+                <div className="rounded-xl bg-[var(--ss-bg-surface-2)] border border-[var(--ss-border-subtle)] p-3.5 space-y-1">
                   <div className="font-bold text-xs uppercase tracking-wider text-[var(--ss-brand-primary)]">
                     1. Fresh 10-Credit Booking
                   </div>
@@ -87,7 +87,7 @@ export function DemoGuideModal({ open, onClose, workspace }: DemoGuideModalProps
                   </p>
                 </div>
 
-                <div className="rounded-xl bg-[var(--ss-bg-canvas)] border border-[var(--ss-border-subtle)] p-3.5 space-y-1">
+                <div className="rounded-xl bg-[var(--ss-bg-surface-2)] border border-[var(--ss-border-subtle)] p-3.5 space-y-1">
                   <div className="font-bold text-xs uppercase tracking-wider text-[var(--ss-brand-primary)]">
                     2. Insufficient Credits Check
                   </div>
@@ -98,7 +98,7 @@ export function DemoGuideModal({ open, onClose, workspace }: DemoGuideModalProps
                   </p>
                 </div>
 
-                <div className="rounded-xl bg-[var(--ss-bg-canvas)] border border-[var(--ss-border-subtle)] p-3.5 space-y-1">
+                <div className="rounded-xl bg-[var(--ss-bg-surface-2)] border border-[var(--ss-border-subtle)] p-3.5 space-y-1">
                   <div className="font-bold text-xs uppercase tracking-wider text-[var(--ss-brand-primary)]">
                     3. Max 3 Active Bookings & Overlap
                   </div>
@@ -115,7 +115,7 @@ export function DemoGuideModal({ open, onClose, workspace }: DemoGuideModalProps
                   </p>
                 </div>
 
-                <div className="rounded-xl bg-[var(--ss-bg-canvas)] border border-[var(--ss-border-subtle)] p-3.5 space-y-1">
+                <div className="rounded-xl bg-[var(--ss-bg-surface-2)] border border-[var(--ss-border-subtle)] p-3.5 space-y-1">
                   <div className="font-bold text-xs uppercase tracking-wider text-[var(--ss-brand-primary)]">
                     4. Self-Booking & Fully Booked
                   </div>
@@ -126,7 +126,7 @@ export function DemoGuideModal({ open, onClose, workspace }: DemoGuideModalProps
                   </p>
                 </div>
 
-                <div className="rounded-xl bg-[var(--ss-bg-canvas)] border border-[var(--ss-border-subtle)] p-3.5 space-y-1">
+                <div className="rounded-xl bg-[var(--ss-bg-surface-2)] border border-[var(--ss-border-subtle)] p-3.5 space-y-1">
                   <div className="font-bold text-xs uppercase tracking-wider text-[var(--ss-brand-primary)]">
                     5. Immediate Mentor Completion
                   </div>
@@ -138,7 +138,7 @@ export function DemoGuideModal({ open, onClose, workspace }: DemoGuideModalProps
                   </p>
                 </div>
 
-                <div className="rounded-xl bg-[var(--ss-bg-canvas)] border border-[var(--ss-border-subtle)] p-3.5 space-y-1">
+                <div className="rounded-xl bg-[var(--ss-bg-surface-2)] border border-[var(--ss-border-subtle)] p-3.5 space-y-1">
                   <div className="font-bold text-xs uppercase tracking-wider text-[var(--ss-brand-primary)]">
                     6. Rating &amp; Refund Intelligence
                   </div>

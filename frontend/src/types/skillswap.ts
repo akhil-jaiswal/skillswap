@@ -123,7 +123,7 @@ export interface HealthResponse {
   message?: string;
 }
 
-export type ModuleTab = 'marketplace' | 'booking' | 'wallet' | 'sessions' | 'mentor';
+export type ModuleTab = 'dashboard' | 'marketplace' | 'booking' | 'wallet' | 'sessions' | 'mentor';
 
 export interface CreateOfferPayload {
   mentorId: string;

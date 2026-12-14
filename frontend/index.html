@@ -1,17 +1,17 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-theme="dark" class="dark">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>SkillSwap — Knowledge is the new currency</title>
+    <title>SkillSwap — Peer Skill Exchange & Time-Credit Platform</title>
     <meta
       name="description"
-      content="Teach what you know. Learn what you need. A peer skill exchange and time-credit learning marketplace."
+      content="Teach what you know, learn what you need, and exchange value through transparent time credits."
     />
     <script>
       (function () {
         try {
-          var pref = localStorage.getItem('skillswap_theme_preference') || 'light';
+          var pref = localStorage.getItem('skillswap_theme_preference') || 'dark';
           var dark =
             pref === 'dark' ||
             (pref === 'system' &&
@@ -19,14 +19,18 @@
               window.matchMedia('(prefers-color-scheme: dark)').matches);
           var theme = dark ? 'dark' : 'light';
           document.documentElement.setAttribute('data-theme', theme);
-          if (dark) document.documentElement.classList.add('dark');
+          if (dark) {
+            document.documentElement.classList.add('dark');
+          } else {
+            document.documentElement.classList.remove('dark');
+          }
         } catch (e) {}
       })();
     </script>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
-      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600;700&family=Manrope:wght@600;700;800&display=swap"
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap"
       rel="stylesheet"
     />
   </head>

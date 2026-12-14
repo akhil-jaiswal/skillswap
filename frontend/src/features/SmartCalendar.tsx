@@ -90,7 +90,7 @@ export function SmartCalendar({ bookings, members, activeMemberId }: SmartCalend
   return (
     <div
       data-testid="smart-calendar-view"
-      className="rounded-2xl bg-[var(--ss-bg-surface)] border border-[var(--ss-border-subtle)] p-4 sm:p-6 shadow-[var(--ss-shadow-card)] space-y-4"
+      className="ss-glass-elevated rounded-2xl p-4 sm:p-6 space-y-4"
     >
       {/* Calendar Header Controls */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pb-3 border-b border-[var(--ss-border-subtle)]">
@@ -106,7 +106,7 @@ export function SmartCalendar({ bookings, members, activeMemberId }: SmartCalend
             type="button"
             onClick={() => setWeekOffset((w) => w - 1)}
             aria-label="Previous week"
-            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-[var(--ss-border-subtle)] bg-[var(--ss-bg-canvas)] hover:bg-[var(--ss-bg-muted)] text-xs font-semibold cursor-pointer"
+            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-[var(--ss-border-subtle)] bg-[var(--ss-bg-surface-2)] hover:border-[var(--ss-border-strong)] text-xs font-semibold text-[var(--ss-ink-primary)] cursor-pointer transition"
           >
             <ChevronLeft className="w-3.5 h-3.5" />
             <span>Prev</span>
@@ -115,10 +115,10 @@ export function SmartCalendar({ bookings, members, activeMemberId }: SmartCalend
           <button
             type="button"
             onClick={() => setWeekOffset(0)}
-            className={`px-3 py-1.5 rounded-lg border text-xs font-semibold cursor-pointer ${
+            className={`px-3 py-1.5 rounded-lg border text-xs font-bold cursor-pointer transition ${
               weekOffset === 0
-                ? 'bg-[var(--ss-brand-primary)] text-white border-[var(--ss-brand-primary)]'
-                : 'border-[var(--ss-border-subtle)] bg-[var(--ss-bg-canvas)] hover:bg-[var(--ss-bg-muted)]'
+                ? 'ss-cta-glow border-transparent'
+                : 'border-[var(--ss-border-subtle)] bg-[var(--ss-bg-surface-2)] text-[var(--ss-ink-primary)] hover:border-[var(--ss-border-strong)]'
             }`}
           >
             Today
@@ -128,7 +128,7 @@ export function SmartCalendar({ bookings, members, activeMemberId }: SmartCalend
             type="button"
             onClick={() => setWeekOffset((w) => w + 1)}
             aria-label="Next week"
-            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-[var(--ss-border-subtle)] bg-[var(--ss-bg-canvas)] hover:bg-[var(--ss-bg-muted)] text-xs font-semibold cursor-pointer"
+            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-[var(--ss-border-subtle)] bg-[var(--ss-bg-surface-2)] hover:border-[var(--ss-border-strong)] text-xs font-semibold text-[var(--ss-ink-primary)] cursor-pointer transition"
           >
             <span>Next</span>
             <ChevronRight className="w-3.5 h-3.5" />
@@ -143,10 +143,10 @@ export function SmartCalendar({ bookings, members, activeMemberId }: SmartCalend
           return (
             <div
               key={day.key}
-              className={`rounded-xl border p-3 flex flex-col gap-2 min-h-[132px] ${
+              className={`rounded-xl border p-3 flex flex-col gap-2 min-h-[140px] transition ${
                 day.isToday
-                  ? 'border-[var(--ss-brand-primary)] bg-[var(--ss-bg-lime-soft)]/50'
-                  : 'border-[var(--ss-border-subtle)] bg-[var(--ss-bg-canvas)]'
+                  ? 'border-[var(--ss-border-strong)] bg-[var(--ss-bg-accent-soft)] shadow-[0_0_20px_rgba(77,226,230,0.08)]'
+                  : 'border-[var(--ss-border-subtle)] bg-[var(--ss-bg-surface-2)]'
               }`}
             >
               <div className="flex items-center justify-between border-b border-[var(--ss-border-subtle)] pb-1.5">
@@ -159,7 +159,7 @@ export function SmartCalendar({ bookings, members, activeMemberId }: SmartCalend
                   </div>
                 </div>
                 {day.isToday && (
-                  <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-[var(--ss-brand-primary)] text-[var(--ss-accent-lime)]">
+                  <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-[var(--ss-bg-accent-soft)] border border-[var(--ss-border-strong)] text-[var(--ss-brand-primary)]">
                     Today
                   </span>
                 )}
@@ -186,15 +186,15 @@ export function SmartCalendar({ bookings, members, activeMemberId }: SmartCalend
                             ? 'bg-[var(--ss-completed-bg)] border-[var(--ss-completed-border)]'
                             : isLearner
                               ? 'bg-[var(--ss-pending-bg)] border-[var(--ss-pending-border)]'
-                              : 'bg-[var(--ss-bg-surface)] border-[var(--ss-brand-primary)]/40'
+                              : 'bg-[var(--ss-bg-surface)] border-[var(--ss-border-strong)]'
                         }`}
                       >
                         <div className="flex items-center justify-between gap-1 font-bold">
                           <span
-                            className={`text-[10px] px-1.5 py-0.5 rounded ${
+                            className={`text-[10px] px-1.5 py-0.5 rounded border ${
                               isLearner
-                                ? 'bg-[var(--ss-pending)] text-white'
-                                : 'bg-[var(--ss-brand-primary)] text-[var(--ss-accent-lime)]'
+                                ? 'bg-[var(--ss-pending-bg)] text-[var(--ss-pending)] border-[var(--ss-pending-border)]'
+                                : 'bg-[var(--ss-bg-accent-soft)] text-[var(--ss-brand-primary)] border-[var(--ss-border-strong)]'
                             }`}
                           >
                             {isLearner ? 'Learning' : 'Teaching'}

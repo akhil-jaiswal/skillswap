@@ -1,17 +1,16 @@
 import { motion } from 'framer-motion';
 import {
-  ArrowDownRight,
   Calendar,
   Clock,
   Coins,
+  Compass,
   FilterX,
   Search,
-  Sparkles,
   Star,
   Wand2
 } from 'lucide-react';
 import { useMemo, useRef, useState } from 'react';
-import { CategoryArtwork, HeroExchangeIllustration } from '../components/CategoryArtwork.tsx';
+import { CategoryArtwork } from '../components/CategoryArtwork.tsx';
 import type { Member, Offer, SkillLevel, WorkspaceState } from '../types/skillswap.ts';
 import { formatSlotWindow, getOfferRatingSummary, getOpenFutureSlots } from './formatters.ts';
 import { computeSkillMatchRecommendations } from './skillMatch.ts';
@@ -19,6 +18,8 @@ import { computeSkillMatchRecommendations } from './skillMatch.ts';
 interface SkillMarketplaceProps {
   workspace: WorkspaceState;
   activeMember: Member;
+  externalSearch?: string;
+  onExternalSearchChange?: (value: string) => void;
   onSelectOfferToBook: (offer: Offer) => void;
   onNavigateToMentorDesk: () => void;
 }
@@ -28,17 +29,27 @@ type SortOption = 'featured' | 'cost-asc' | 'cost-desc' | 'rating-desc';
 export function SkillMarketplace({
   workspace,
   activeMember,
+  externalSearch,
+  onExternalSearchChange,
   onSelectOfferToBook,
   onNavigateToMentorDesk
 }: SkillMarketplaceProps) {
-  const [searchQuery, setSearchQuery] = useState('');
+  const [localSearch, setLocalSearch] = useState('');
+  const searchQuery = externalSearch !== undefined ? externalSearch : localSearch;
+  const setSearchQuery = (val: string) => {
+    if (onExternalSearchChange) {
+      onExternalSearchChange(val);
+    } else {
+      setLocalSearch(val);
+    }
+  };
+
   const [selectedCategory, setSelectedCategory] = useState('All');
   const [selectedLevel, setSelectedLevel] = useState<'All' | SkillLevel>('All');
   const [sortBy, setSortBy] = useState<SortOption>('featured');
   const [onlyOpenSlots, setOnlyOpenSlots] = useState(false);
 
   const searchInputRef = useRef<HTMLInputElement | null>(null);
-  const discoveryRef = useRef<HTMLDivElement | null>(null);
 
   const activeOffers = useMemo(
     () => workspace.offers.filter((offer) => offer.status === 'ACTIVE'),
@@ -76,13 +87,6 @@ export function SkillMarketplace({
     setSelectedLevel('All');
     setSortBy('featured');
     setOnlyOpenSlots(false);
-  };
-
-  const scrollToMarketplace = () => {
-    discoveryRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    setTimeout(() => {
-      searchInputRef.current?.focus();
-    }, 180);
   };
 
   const filteredAndSortedOffers = useMemo(() => {
@@ -139,95 +143,61 @@ export function SkillMarketplace({
   const nowMs = Date.now();
 
   return (
-    <section aria-labelledby="marketplace-hero-heading" className="space-y-4 sm:space-y-5">
-      {/* Compact Editorial Hero (refined vertical height to surface marketplace above the fold) */}
-      <div className="rounded-2xl bg-[var(--ss-bg-surface)] border border-[var(--ss-border-subtle)] p-4 sm:p-5 shadow-[var(--ss-shadow-card)]">
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-center">
-          <div className="lg:col-span-8 space-y-3">
-            <div className="inline-flex items-center gap-2 text-[11px] font-bold uppercase tracking-wider text-[var(--ss-brand-primary)] dark:text-[var(--ss-accent-lime)] bg-[var(--ss-bg-lime-soft)] border border-[var(--ss-brand-primary)]/15 px-3 py-0.5 rounded-full">
-              <Sparkles className="w-3 h-3" />
-              <span>Teach what you know · Learn what you need</span>
+    <section aria-labelledby="marketplace-heading" className="space-y-5">
+      {/* Marketplace Header */}
+      <div className="rounded-2xl ss-glass-elevated border border-[var(--ss-border-subtle)] p-5 shadow-[var(--ss-shadow-card)] flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+        <div className="space-y-1.5">
+          <div className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[var(--ss-accent-cyan)] bg-[var(--ss-bg-accent-soft)] px-3 py-1 rounded-full">
+            <Compass className="w-3.5 h-3.5" />
+            <span>Skill Marketplace</span>
+          </div>
+          <h1
+            id="marketplace-heading"
+            className="text-2xl sm:text-3xl font-extrabold tracking-tight text-[var(--ss-ink-primary)]"
+          >
+            Discover peer-led mentoring sessions
+          </h1>
+          <p className="text-sm text-[var(--ss-ink-secondary)]">
+            Acting as <strong className="text-[var(--ss-ink-primary)]">{activeMember.name}</strong>{' '}
+            · Book open slots with escrowed time credits.
+          </p>
+        </div>
+
+        <div className="grid grid-cols-3 gap-2.5 shrink-0">
+          <div className="rounded-xl bg-[var(--ss-bg-muted)] border border-[var(--ss-border-subtle)] px-3.5 py-2">
+            <div className="text-[11px] font-semibold text-[var(--ss-ink-secondary)]">
+              Available Credits
             </div>
-
-            <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-3">
-              <div className="space-y-1">
-                <h1
-                  id="marketplace-hero-heading"
-                  className="text-2xl sm:text-3xl font-extrabold tracking-tight text-[var(--ss-ink-primary)]"
-                >
-                  Knowledge is the new currency.
-                </h1>
-                <p className="text-sm text-[var(--ss-ink-secondary)] max-w-xl">
-                  Exchange your skills, discover new possibilities and learn from peers using time
-                  credits. Acting as{' '}
-                  <strong className="text-[var(--ss-ink-primary)]">{activeMember.name}</strong>.
-                </p>
-              </div>
-            </div>
-
-            <div className="flex flex-wrap items-center gap-2.5">
-              <button
-                type="button"
-                onClick={scrollToMarketplace}
-                className="inline-flex items-center gap-2 rounded-xl bg-[var(--ss-brand-primary)] hover:bg-[var(--ss-brand-primary-hover)] text-white px-4 py-2 text-sm font-semibold transition duration-150 cursor-pointer shadow-xs"
-              >
-                <span>Explore skills</span>
-                <ArrowDownRight className="w-4 h-4 text-[var(--ss-accent-lime)]" />
-              </button>
-
-              <button
-                type="button"
-                onClick={onNavigateToMentorDesk}
-                className="inline-flex items-center gap-2 rounded-xl border border-[var(--ss-border-strong)] bg-[var(--ss-bg-surface)] hover:bg-[var(--ss-bg-muted)] text-[var(--ss-ink-primary)] px-3.5 py-2 text-sm font-semibold transition duration-150 cursor-pointer"
-              >
-                <span>Offer a skill</span>
-              </button>
-
-              {/* Compact Inline Live Statistics */}
-              <div className="grid grid-cols-3 gap-2 flex-1 min-w-[260px]">
-                <div className="rounded-xl bg-[var(--ss-bg-canvas)] border border-[var(--ss-border-subtle)] px-3 py-1.5">
-                  <div className="text-[11px] font-semibold text-[var(--ss-ink-secondary)]">
-                    Available Credits
-                  </div>
-                  <div
-                    data-testid="marketplace-stat-credits"
-                    className="text-lg font-extrabold tabular-nums text-[var(--ss-brand-primary)] dark:text-[var(--ss-accent-lime)]"
-                  >
-                    {activeMember.availableCredits}
-                  </div>
-                </div>
-
-                <div className="rounded-xl bg-[var(--ss-bg-canvas)] border border-[var(--ss-border-subtle)] px-3 py-1.5">
-                  <div className="text-[11px] font-semibold text-[var(--ss-ink-secondary)]">
-                    Active Bookings
-                  </div>
-                  <div
-                    data-testid="marketplace-stat-bookings"
-                    className="text-lg font-extrabold tabular-nums text-[var(--ss-ink-primary)]"
-                  >
-                    {activeBookingsCount}{' '}
-                    <span className="text-xs font-semibold text-[var(--ss-ink-secondary)]">/ 3</span>
-                  </div>
-                </div>
-
-                <div className="rounded-xl bg-[var(--ss-bg-canvas)] border border-[var(--ss-border-subtle)] px-3 py-1.5">
-                  <div className="text-[11px] font-semibold text-[var(--ss-ink-secondary)]">
-                    Skill Offers
-                  </div>
-                  <div
-                    data-testid="marketplace-stat-offers"
-                    className="text-lg font-extrabold tabular-nums text-[var(--ss-ink-primary)]"
-                  >
-                    {activeOffers.length}
-                  </div>
-                </div>
-              </div>
+            <div
+              data-testid="marketplace-stat-credits"
+              className="text-xl font-extrabold tabular-nums text-[var(--ss-accent-cyan)]"
+            >
+              {activeMember.availableCredits}
             </div>
           </div>
 
-          <div className="lg:col-span-4 flex items-center justify-center">
-            <div className="w-full rounded-xl bg-[var(--ss-bg-canvas)] border border-[var(--ss-border-subtle)] p-3 flex items-center justify-center">
-              <HeroExchangeIllustration />
+          <div className="rounded-xl bg-[var(--ss-bg-muted)] border border-[var(--ss-border-subtle)] px-3.5 py-2">
+            <div className="text-[11px] font-semibold text-[var(--ss-ink-secondary)]">
+              Active Bookings
+            </div>
+            <div
+              data-testid="marketplace-stat-bookings"
+              className="text-xl font-extrabold tabular-nums text-[var(--ss-ink-primary)]"
+            >
+              {activeBookingsCount}
+              <span className="text-xs font-semibold text-[var(--ss-ink-secondary)]"> / 3</span>
+            </div>
+          </div>
+
+          <div className="rounded-xl bg-[var(--ss-bg-muted)] border border-[var(--ss-border-subtle)] px-3.5 py-2">
+            <div className="text-[11px] font-semibold text-[var(--ss-ink-secondary)]">
+              Skill Offers
+            </div>
+            <div
+              data-testid="marketplace-stat-offers"
+              className="text-xl font-extrabold tabular-nums text-[var(--ss-ink-primary)]"
+            >
+              {activeOffers.length}
             </div>
           </div>
         </div>
@@ -237,11 +207,11 @@ export function SkillMarketplace({
       <section
         aria-label="SkillMatch recommendations"
         data-testid="skillmatch-section"
-        className="rounded-2xl bg-[var(--ss-bg-surface)] border border-[var(--ss-border-subtle)] p-4 sm:p-5 shadow-[var(--ss-shadow-card)] space-y-3"
+        className="rounded-2xl ss-glass border border-[var(--ss-border-strong)] p-4 sm:p-5 shadow-[var(--ss-shadow-card)] space-y-3"
       >
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
-            <Wand2 className="w-4 h-4 text-[var(--ss-brand-primary)] dark:text-[var(--ss-accent-lime)]" />
+            <Wand2 className="w-4 h-4 text-[var(--ss-accent-cyan)]" />
             <h2 className="text-sm sm:text-base font-extrabold text-[var(--ss-ink-primary)]">
               SkillMatch ·{' '}
               {skillMatch.hasBookingHistory
@@ -256,12 +226,12 @@ export function SkillMarketplace({
         </div>
 
         {skillMatch.reachedBookingCap ? (
-          <p className="text-xs text-[var(--ss-ink-secondary)] bg-[var(--ss-bg-canvas)] rounded-xl px-3.5 py-2.5 border border-[var(--ss-border-subtle)]">
+          <p className="text-xs text-[var(--ss-ink-secondary)] bg-[var(--ss-bg-muted)] rounded-xl px-3.5 py-2.5 border border-[var(--ss-border-subtle)]">
             {activeMember.name} currently has 3/3 active bookings. Complete or cancel a session to
             unlock new recommendations.
           </p>
         ) : skillMatch.recommendations.length === 0 ? (
-          <p className="text-xs text-[var(--ss-ink-secondary)] bg-[var(--ss-bg-canvas)] rounded-xl px-3.5 py-2.5 border border-[var(--ss-border-subtle)]">
+          <p className="text-xs text-[var(--ss-ink-secondary)] bg-[var(--ss-bg-muted)] rounded-xl px-3.5 py-2.5 border border-[var(--ss-border-subtle)]">
             No conflict-free affordable matches are currently available for {activeMember.name}.
           </p>
         ) : (
@@ -270,11 +240,11 @@ export function SkillMarketplace({
               <div
                 key={rec.offer.id}
                 data-testid={`skillmatch-card-${rec.offer.id}`}
-                className="rounded-xl bg-[var(--ss-bg-canvas)] border border-[var(--ss-border-subtle)] p-3.5 flex flex-col justify-between gap-2.5"
+                className="rounded-xl ss-glass-elevated border border-[var(--ss-border-subtle)] hover:border-[var(--ss-border-strong)] p-3.5 flex flex-col justify-between gap-2.5 transition"
               >
                 <div className="space-y-1">
                   <div className="flex items-center justify-between gap-2">
-                    <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-[var(--ss-bg-lime-soft)] text-[var(--ss-brand-primary)] dark:text-[var(--ss-accent-lime)]">
+                    <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-[var(--ss-bg-accent-soft)] text-[var(--ss-accent-cyan)]">
                       {rec.isDiscovery ? 'Discovery Pick' : 'SkillMatch'}
                     </span>
                     <span className="text-xs font-bold tabular-nums text-[var(--ss-credit-gold-ink)]">
@@ -296,7 +266,7 @@ export function SkillMarketplace({
                   <button
                     type="button"
                     onClick={() => onSelectOfferToBook(rec.offer)}
-                    className="shrink-0 px-3 py-1.5 rounded-lg bg-[var(--ss-brand-primary)] hover:bg-[var(--ss-brand-primary-hover)] text-white text-xs font-semibold cursor-pointer"
+                    className="shrink-0 px-3 py-1.5 rounded-lg ss-cta-glow text-xs font-bold cursor-pointer"
                   >
                     Book
                   </button>
@@ -307,15 +277,14 @@ export function SkillMarketplace({
         )}
       </section>
 
-      {/* Discovery Toolbar */}
+      {/* Discovery Toolbar + Category Pills */}
       <div
         id="marketplace-discovery"
-        ref={discoveryRef}
-        className="scroll-mt-24 rounded-2xl bg-[var(--ss-bg-surface)] border border-[var(--ss-border-subtle)] p-3.5 sm:p-4 shadow-[var(--ss-shadow-card)] space-y-3"
+        className="rounded-2xl ss-glass border border-[var(--ss-border-subtle)] p-4 shadow-[var(--ss-shadow-card)] space-y-3"
       >
         <div className="flex flex-col lg:flex-row lg:items-center gap-2.5">
           <div className="relative flex-1">
-            <Search className="w-4 h-4 text-[var(--ss-ink-secondary)] absolute left-3.5 top-1/2 -translate-y-1/2" />
+            <Search className="w-4 h-4 text-[var(--ss-ink-muted)] absolute left-3.5 top-1/2 -translate-y-1/2" />
             <input
               ref={searchInputRef}
               type="search"
@@ -370,11 +339,32 @@ export function SkillMarketplace({
                 type="checkbox"
                 checked={onlyOpenSlots}
                 onChange={(e) => setOnlyOpenSlots(e.target.checked)}
-                className="rounded accent-[var(--ss-brand-primary)]"
+                className="rounded accent-[var(--ss-accent-cyan)]"
               />
               <span>Open slots only</span>
             </label>
           </div>
+        </div>
+
+        {/* Category Pills */}
+        <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Category pills">
+          {categories.map((cat) => {
+            const active = selectedCategory === cat;
+            return (
+              <button
+                key={cat}
+                type="button"
+                onClick={() => setSelectedCategory(cat)}
+                className={`px-3 py-1 rounded-full text-xs font-semibold border transition cursor-pointer ${
+                  active
+                    ? 'ss-cta-glow border-transparent'
+                    : 'bg-[var(--ss-bg-muted)] text-[var(--ss-ink-secondary)] border-[var(--ss-border-subtle)] hover:text-[var(--ss-ink-primary)]'
+                }`}
+              >
+                {cat}
+              </button>
+            );
+          })}
         </div>
 
         <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-[var(--ss-border-subtle)] text-xs">
@@ -389,7 +379,7 @@ export function SkillMarketplace({
             <button
               type="button"
               onClick={clearAllFilters}
-              className="inline-flex items-center gap-1.5 font-semibold text-[var(--ss-brand-primary)] dark:text-[var(--ss-accent-lime)] hover:underline cursor-pointer"
+              className="inline-flex items-center gap-1.5 font-semibold text-[var(--ss-accent-cyan)] hover:underline cursor-pointer"
             >
               <FilterX className="w-3.5 h-3.5" />
               <span>Clear filters</span>
@@ -400,7 +390,7 @@ export function SkillMarketplace({
 
       {/* Offer Grid */}
       {filteredAndSortedOffers.length === 0 ? (
-        <div className="rounded-2xl bg-[var(--ss-bg-surface)] border border-dashed border-[var(--ss-border-strong)] p-10 text-center space-y-3">
+        <div className="rounded-2xl ss-glass border border-dashed border-[var(--ss-border-strong)] p-10 text-center space-y-3">
           <p className="text-base font-bold text-[var(--ss-ink-primary)]">
             No matching skill offers found.
           </p>
@@ -411,7 +401,7 @@ export function SkillMarketplace({
             <button
               type="button"
               onClick={clearAllFilters}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-[var(--ss-brand-primary)] text-white px-4 py-2 text-sm font-semibold hover:bg-[var(--ss-brand-primary-hover)] cursor-pointer"
+              className="inline-flex items-center gap-1.5 rounded-xl ss-cta-glow px-4 py-2 text-sm font-bold cursor-pointer"
             >
               <FilterX className="w-4 h-4" />
               <span>Reset Filters</span>
@@ -432,7 +422,7 @@ export function SkillMarketplace({
             const stateBadge = isOwnOffer
               ? {
                   label: 'Your Offer',
-                  cls: 'bg-[var(--ss-bg-lime-soft)] text-[var(--ss-brand-primary)] dark:text-[var(--ss-accent-lime)] border-[var(--ss-brand-primary)]/25'
+                  cls: 'bg-[var(--ss-bg-lime-soft)] text-[var(--ss-accent-cyan)] border-[var(--ss-border-strong)]'
                 }
               : isFullyBooked
                 ? {
@@ -456,7 +446,7 @@ export function SkillMarketplace({
                 initial={{ opacity: 0, y: 6 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ duration: 0.16, delay: Math.min(index, 6) * 0.02 }}
-                className="group rounded-2xl bg-[var(--ss-bg-surface)] border border-[var(--ss-border-subtle)] hover:border-[var(--ss-brand-primary)]/45 p-4 shadow-[var(--ss-shadow-card)] hover:shadow-[var(--ss-shadow-card-hover)] transition duration-150 flex flex-col justify-between gap-3.5"
+                className="group rounded-2xl ss-glass-elevated border border-[var(--ss-border-subtle)] hover:border-[var(--ss-border-strong)] p-4 shadow-[var(--ss-shadow-card)] hover:shadow-[var(--ss-shadow-card-hover)] transition duration-150 flex flex-col justify-between gap-3.5"
               >
                 <div className="space-y-3">
                   <CategoryArtwork category={offer.category} title={offer.title} />
@@ -494,7 +484,7 @@ export function SkillMarketplace({
                     <div className="flex items-center gap-2 min-w-0">
                       <span
                         className="w-6 h-6 rounded-full text-[10px] font-bold text-white flex items-center justify-center shrink-0"
-                        style={{ backgroundColor: mentor?.avatarColor ?? '#163E32' }}
+                        style={{ backgroundColor: mentor?.avatarColor ?? '#00C2A8' }}
                       >
                         {offer.mentorName
                           .split(' ')
@@ -522,11 +512,11 @@ export function SkillMarketplace({
                   </div>
 
                   <div className="text-xs text-[var(--ss-ink-secondary)] flex items-center gap-1.5">
-                    <Calendar className="w-3.5 h-3.5 shrink-0 text-[var(--ss-brand-primary)] dark:text-[var(--ss-accent-lime)]" />
+                    <Calendar className="w-3.5 h-3.5 shrink-0 text-[var(--ss-accent-cyan)]" />
                     {nextOpenSlot ? (
                       <span className="truncate">
-                        <strong>{openSlots.length}</strong> open{' '}
-                        {openSlots.length === 1 ? 'slot' : 'slots'} ·{' '}
+                        <strong className="text-[var(--ss-ink-primary)]">{openSlots.length}</strong>{' '}
+                        open {openSlots.length === 1 ? 'slot' : 'slots'} ·{' '}
                         {formatSlotWindow(nextOpenSlot.startTime, nextOpenSlot.endTime)}
                       </span>
                     ) : (
@@ -544,7 +534,7 @@ export function SkillMarketplace({
                       <button
                         type="button"
                         onClick={onNavigateToMentorDesk}
-                        className="w-full py-2 px-4 rounded-xl border border-[var(--ss-brand-primary)] text-[var(--ss-brand-primary)] dark:text-[var(--ss-accent-lime)] dark:border-[var(--ss-accent-lime)]/50 text-sm font-semibold hover:bg-[var(--ss-bg-accent-soft)] transition cursor-pointer"
+                        className="w-full py-2 px-4 rounded-xl border border-[var(--ss-border-strong)] text-[var(--ss-accent-cyan)] text-sm font-semibold hover:bg-[var(--ss-bg-accent-soft)] transition cursor-pointer"
                       >
                         Manage in Mentor Desk
                       </button>
@@ -554,7 +544,7 @@ export function SkillMarketplace({
                       type="button"
                       disabled={isFullyBooked || insufficientCredits}
                       onClick={() => onSelectOfferToBook(offer)}
-                      className="w-full py-2 px-4 rounded-xl bg-[var(--ss-brand-primary)] text-white text-sm font-semibold hover:bg-[var(--ss-brand-primary-hover)] transition cursor-pointer disabled:bg-[var(--ss-bg-muted)] disabled:text-[var(--ss-ink-secondary)] disabled:border disabled:border-[var(--ss-border-subtle)] disabled:cursor-not-allowed"
+                      className="w-full py-2.5 px-4 rounded-xl ss-cta-glow text-sm font-bold transition cursor-pointer disabled:bg-none disabled:bg-[var(--ss-bg-muted)] disabled:text-[var(--ss-ink-secondary)] disabled:shadow-none disabled:border disabled:border-[var(--ss-border-subtle)] disabled:cursor-not-allowed"
                     >
                       {isFullyBooked
                         ? 'Fully Booked'

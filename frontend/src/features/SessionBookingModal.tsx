@@ -171,7 +171,7 @@ export function SessionBookingModal({
     <AnimatePresence>
       {offer && (
         <div
-          className="fixed inset-0 z-[var(--ss-z-modal)] flex items-end sm:items-stretch sm:justify-end bg-[#15251F]/55 backdrop-blur-xs"
+          className="fixed inset-0 z-[var(--ss-z-modal)] flex items-end sm:items-stretch sm:justify-end bg-[#040b14]/75 backdrop-blur-sm"
           role="dialog"
           aria-modal="true"
           aria-labelledby="booking-modal-title"
@@ -181,10 +181,10 @@ export function SessionBookingModal({
             animate={{ x: 0, y: 0 }}
             exit={{ x: 24, y: 12 }}
             transition={{ duration: 0.16 }}
-            className="w-full sm:max-w-xl bg-[var(--ss-bg-surface)] border-t sm:border-t-0 sm:border-l border-[var(--ss-border-subtle)] shadow-[var(--ss-shadow-elevated)] rounded-t-2xl sm:rounded-none flex flex-col max-h-[92vh] sm:max-h-full overflow-hidden"
+            className="ss-glass-elevated w-full sm:max-w-xl rounded-t-2xl sm:rounded-none sm:border-l border-[var(--ss-border-subtle)] flex flex-col max-h-[92vh] sm:max-h-full overflow-hidden"
           >
             {/* Header */}
-            <div className="px-5 sm:px-6 py-4 bg-[var(--ss-bg-canvas)] border-b border-[var(--ss-border-subtle)] flex items-start justify-between gap-3 shrink-0">
+            <div className="px-5 sm:px-6 py-4 bg-[var(--ss-bg-surface-2)] border-b border-[var(--ss-border-subtle)] flex items-start justify-between gap-3 shrink-0">
               <div className="space-y-0.5 min-w-0">
                 <p className="text-[11px] font-bold uppercase tracking-wider text-[var(--ss-brand-primary)]">
                   Session Booking
@@ -196,7 +196,7 @@ export function SessionBookingModal({
                   {offer.title}
                 </h2>
                 <p className="text-xs text-[var(--ss-ink-secondary)]">
-                  Mentor: <strong>{offer.mentorName}</strong> · {offer.durationMinutes} min ·{' '}
+                  Mentor: <strong className="text-[var(--ss-ink-primary)]">{offer.mentorName}</strong> · {offer.durationMinutes} min ·{' '}
                   {offer.creditCost} {offer.creditCost === 1 ? 'credit' : 'credits'}
                 </p>
               </div>
@@ -205,7 +205,7 @@ export function SessionBookingModal({
                 type="button"
                 onClick={onClose}
                 aria-label="Close booking dialog"
-                className="p-2 rounded-xl hover:bg-[var(--ss-bg-muted)] cursor-pointer shrink-0"
+                className="p-2 rounded-xl hover:bg-[var(--ss-bg-muted)] text-[var(--ss-ink-secondary)] cursor-pointer shrink-0"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -230,7 +230,7 @@ export function SessionBookingModal({
                   </p>
                 </div>
 
-                <div className="rounded-2xl bg-[var(--ss-bg-canvas)] border border-[var(--ss-border-subtle)] p-5 space-y-3 text-sm">
+                <div className="rounded-2xl bg-[var(--ss-bg-surface-2)] border border-[var(--ss-border-subtle)] p-5 space-y-3 text-sm">
                   <div className="flex justify-between gap-2">
                     <span className="text-[var(--ss-ink-secondary)]">Booking ID</span>
                     <span
@@ -242,7 +242,7 @@ export function SessionBookingModal({
                   </div>
                   <div className="flex justify-between gap-2">
                     <span className="text-[var(--ss-ink-secondary)]">Scheduled Window</span>
-                    <span className="font-semibold text-right">
+                    <span className="font-semibold text-right text-[var(--ss-ink-primary)]">
                       {formatSlotWindow(
                         confirmedReceipt.booking.startTime,
                         confirmedReceipt.booking.endTime
@@ -256,7 +256,7 @@ export function SessionBookingModal({
                     </span>
                   </div>
                   <div className="flex justify-between gap-2 tabular-nums pt-2 border-t border-[var(--ss-border-subtle)]">
-                    <span className="font-semibold">Updated Wallet Balance</span>
+                    <span className="font-semibold text-[var(--ss-ink-primary)]">Updated Wallet Balance</span>
                     <span className="font-extrabold text-[var(--ss-brand-primary)]">
                       {confirmedReceipt.updatedCredits} credits
                     </span>
@@ -270,15 +270,15 @@ export function SessionBookingModal({
                       onClose();
                       onViewMySessions();
                     }}
-                    className="flex-1 inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-[var(--ss-brand-primary)] hover:bg-[var(--ss-brand-primary-hover)] text-white text-sm font-semibold cursor-pointer"
+                    className="ss-cta-glow flex-1 inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl text-sm font-bold cursor-pointer"
                   >
                     <span>View My Sessions</span>
-                    <ArrowRight className="w-4 h-4 text-[var(--ss-accent-lime)]" />
+                    <ArrowRight className="w-4 h-4" />
                   </button>
                   <button
                     type="button"
                     onClick={onClose}
-                    className="px-4 py-2.5 rounded-xl border border-[var(--ss-border-subtle)] text-sm font-semibold hover:bg-[var(--ss-bg-muted)] cursor-pointer"
+                    className="px-4 py-2.5 rounded-xl border border-[var(--ss-border-subtle)] text-sm font-semibold text-[var(--ss-ink-primary)] hover:bg-[var(--ss-bg-muted)] cursor-pointer"
                   >
                     Back to Marketplace
                   </button>
@@ -300,7 +300,7 @@ export function SessionBookingModal({
                 {/* Step 1: Select a date */}
                 <div className="space-y-2">
                   <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[var(--ss-ink-secondary)]">
-                    <span className="w-5 h-5 rounded-full bg-[var(--ss-brand-primary)] text-[var(--ss-accent-lime)] inline-flex items-center justify-center text-[11px]">
+                    <span className="w-5 h-5 rounded-full bg-[var(--ss-bg-accent-soft)] border border-[var(--ss-border-strong)] text-[var(--ss-brand-primary)] inline-flex items-center justify-center text-[11px]">
                       1
                     </span>
                     <span>Select a Date</span>
@@ -320,10 +320,10 @@ export function SessionBookingModal({
                             key={group.dateKey}
                             type="button"
                             onClick={() => handleDateChange(group.dateKey)}
-                            className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border text-xs font-semibold transition cursor-pointer ${
+                            className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border text-xs font-bold transition cursor-pointer ${
                               isSelected
-                                ? 'bg-[var(--ss-brand-primary)] text-white border-[var(--ss-brand-primary)]'
-                                : 'bg-[var(--ss-bg-canvas)] text-[var(--ss-ink-primary)] border-[var(--ss-border-subtle)] hover:border-[var(--ss-brand-primary)]'
+                                ? 'ss-cta-glow border-transparent'
+                                : 'bg-[var(--ss-bg-surface-2)] text-[var(--ss-ink-primary)] border-[var(--ss-border-subtle)] hover:border-[var(--ss-border-strong)]'
                             }`}
                           >
                             <Calendar className="w-3.5 h-3.5" />
@@ -339,7 +339,7 @@ export function SessionBookingModal({
                 {slotsForSelectedDate.length > 0 && (
                   <div className="space-y-2">
                     <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[var(--ss-ink-secondary)]">
-                      <span className="w-5 h-5 rounded-full bg-[var(--ss-brand-primary)] text-[var(--ss-accent-lime)] inline-flex items-center justify-center text-[11px]">
+                      <span className="w-5 h-5 rounded-full bg-[var(--ss-bg-accent-soft)] border border-[var(--ss-border-strong)] text-[var(--ss-brand-primary)] inline-flex items-center justify-center text-[11px]">
                         2
                       </span>
                       <span>Select an Available Slot</span>
@@ -351,8 +351,8 @@ export function SessionBookingModal({
                           key={slot.id}
                           className={`flex items-center justify-between p-3 rounded-xl border cursor-pointer transition ${
                             resolvedSlotId === slot.id
-                              ? 'border-[var(--ss-brand-primary)] bg-[var(--ss-bg-lime-soft)]/70'
-                              : 'border-[var(--ss-border-subtle)] hover:border-[var(--ss-brand-primary)]/50'
+                              ? 'border-[var(--ss-border-strong)] bg-[var(--ss-bg-accent-soft)]'
+                              : 'bg-[var(--ss-bg-surface-2)] border-[var(--ss-border-subtle)] hover:border-[var(--ss-border-strong)]'
                           }`}
                         >
                           <div className="flex items-center gap-2.5 text-sm font-semibold text-[var(--ss-ink-primary)]">
@@ -370,7 +370,7 @@ export function SessionBookingModal({
                             <Clock className="w-4 h-4 text-[var(--ss-brand-primary)]" />
                             <span>{formatTimeRange(slot.startTime, slot.endTime)}</span>
                           </div>
-                          <span className="text-[11px] font-bold text-[var(--ss-success)] bg-[var(--ss-success-bg)] px-2 py-0.5 rounded-full">
+                          <span className="text-[11px] font-bold text-[var(--ss-success)] bg-[var(--ss-success-bg)] border border-[var(--ss-success-border)] px-2 py-0.5 rounded-full">
                             OPEN
                           </span>
                         </label>
@@ -382,14 +382,14 @@ export function SessionBookingModal({
                 {/* Step 3: Review session details & policy */}
                 <div className="space-y-3">
                   <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[var(--ss-ink-secondary)]">
-                    <span className="w-5 h-5 rounded-full bg-[var(--ss-brand-primary)] text-[var(--ss-accent-lime)] inline-flex items-center justify-center text-[11px]">
+                    <span className="w-5 h-5 rounded-full bg-[var(--ss-bg-accent-soft)] border border-[var(--ss-border-strong)] text-[var(--ss-brand-primary)] inline-flex items-center justify-center text-[11px]">
                       3
                     </span>
                     <span>Review Session & Escrow Summary</span>
                   </div>
 
                   <div className="space-y-1.5">
-                    <label htmlFor="booking-note" className="block text-xs font-semibold">
+                    <label htmlFor="booking-note" className="block text-xs font-semibold text-[var(--ss-ink-primary)]">
                       Learning Goal / Agenda (Optional)
                     </label>
                     <textarea
@@ -399,14 +399,14 @@ export function SessionBookingModal({
                       value={note}
                       onChange={(e) => setNote(e.target.value)}
                       placeholder="Share what you want to focus on during the session..."
-                      className="w-full rounded-xl border border-[var(--ss-border-subtle)] bg-[var(--ss-bg-canvas)] px-3.5 py-2 text-sm"
+                      className="w-full rounded-xl border border-[var(--ss-border-subtle)] bg-[var(--ss-bg-surface-2)] text-[var(--ss-ink-primary)] px-3.5 py-2 text-sm focus:outline-none focus:border-[var(--ss-border-strong)]"
                     />
                   </div>
 
-                  <div className="rounded-xl bg-[var(--ss-bg-canvas)] border border-[var(--ss-border-subtle)] p-4 space-y-2 text-sm">
+                  <div className="rounded-xl bg-[var(--ss-bg-surface-2)] border border-[var(--ss-border-subtle)] p-4 space-y-2 text-sm">
                     <div className="flex items-center justify-between">
                       <span className="text-[var(--ss-ink-secondary)]">Selected Window</span>
-                      <span className="font-semibold text-right">
+                      <span className="font-semibold text-right text-[var(--ss-ink-primary)]">
                         {selectedSlot
                           ? formatSlotWindow(selectedSlot.startTime, selectedSlot.endTime)
                           : '—'}
@@ -416,13 +416,13 @@ export function SessionBookingModal({
                       <span className="text-[var(--ss-ink-secondary)]">
                         Active Learner Bookings
                       </span>
-                      <span className="font-semibold">{activeBookingsCount} / 3</span>
+                      <span className="font-semibold text-[var(--ss-ink-primary)]">{activeBookingsCount} / 3</span>
                     </div>
                     <div className="flex items-center justify-between tabular-nums">
                       <span className="text-[var(--ss-ink-secondary)]">
                         Current Wallet ({activeMember.name})
                       </span>
-                      <span className="font-semibold">{activeMember.availableCredits} credits</span>
+                      <span className="font-semibold text-[var(--ss-ink-primary)]">{activeMember.availableCredits} credits</span>
                     </div>
                     <div className="flex items-center justify-between tabular-nums">
                       <span className="text-[var(--ss-ink-secondary)]">Session Cost (Held)</span>
@@ -431,14 +431,14 @@ export function SessionBookingModal({
                       </span>
                     </div>
                     <div className="flex items-center justify-between tabular-nums pt-2 border-t border-[var(--ss-border-subtle)]">
-                      <span className="font-bold">Balance After Booking</span>
+                      <span className="font-bold text-[var(--ss-ink-primary)]">Balance After Booking</span>
                       <span className="font-extrabold text-[var(--ss-brand-primary)]">
                         {activeMember.availableCredits - offer.creditCost} credits
                       </span>
                     </div>
                   </div>
 
-                  <div className="rounded-xl bg-[var(--ss-bg-accent-soft)] border border-[var(--ss-brand-primary)]/15 p-3 text-xs text-[var(--ss-ink-primary)] flex items-start gap-2">
+                  <div className="rounded-xl bg-[var(--ss-bg-accent-soft)] border border-[var(--ss-border-strong)] p-3 text-xs text-[var(--ss-ink-primary)] flex items-start gap-2">
                     <ShieldCheck className="w-4 h-4 text-[var(--ss-brand-primary)] shrink-0 mt-0.5" />
                     <span>
                       <strong>Two-Hour Refund Policy:</strong> Cancel at least 2 hours before start
@@ -450,11 +450,11 @@ export function SessionBookingModal({
                 </div>
 
                 {/* Step 4: Confirm booking */}
-                <div className="flex items-center justify-end gap-2.5 pt-2 border-t border-[var(--ss-border-subtle)]">
+                <div className="flex items-center justify-end gap-2.5 pt-3 border-t border-[var(--ss-border-subtle)]">
                   <button
                     type="button"
                     onClick={onClose}
-                    className="px-4 py-2.5 rounded-xl border border-[var(--ss-border-subtle)] text-sm font-semibold hover:bg-[var(--ss-bg-muted)] cursor-pointer"
+                    className="px-4 py-2.5 rounded-xl border border-[var(--ss-border-subtle)] text-sm font-semibold text-[var(--ss-ink-secondary)] hover:text-[var(--ss-ink-primary)] hover:bg-[var(--ss-bg-muted)] cursor-pointer"
                   >
                     Cancel
                   </button>
@@ -465,9 +465,15 @@ export function SessionBookingModal({
                       !resolvedSlotId ||
                       activeMember.availableCredits < offer.creditCost
                     }
-                    className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[var(--ss-brand-primary)] text-white text-sm font-semibold hover:bg-[var(--ss-brand-primary-hover)] transition cursor-pointer disabled:opacity-50"
+                    className={`inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm font-bold transition ${
+                      mutating ||
+                      !resolvedSlotId ||
+                      activeMember.availableCredits < offer.creditCost
+                        ? 'bg-[var(--ss-bg-muted)] text-[var(--ss-ink-muted)] border border-[var(--ss-border-subtle)] cursor-not-allowed'
+                        : 'ss-cta-glow cursor-pointer'
+                    }`}
                   >
-                    <CalendarCheck2 className="w-4 h-4 text-[var(--ss-accent-lime)]" />
+                    <CalendarCheck2 className="w-4 h-4" />
                     <span>{mutating ? 'Confirming...' : 'Confirm & Escrow Credits'}</span>
                   </button>
                 </div>

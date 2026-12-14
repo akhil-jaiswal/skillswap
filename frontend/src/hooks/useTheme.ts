@@ -9,7 +9,7 @@ function readStoredPreference(): ThemePreference {
   if (stored === 'light' || stored === 'dark' || stored === 'system') {
     return stored;
   }
-  return 'light';
+  return 'dark';
 }
 
 function resolveEffectiveTheme(preference: ThemePreference): 'light' | 'dark' {

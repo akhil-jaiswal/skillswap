@@ -19,7 +19,7 @@ export function StatusBanner({ notice, onDismiss }: StatusBannerProps) {
           transition={{ duration: 0.14 }}
           role="status"
           aria-live="polite"
-          className={`mb-5 rounded-xl border px-4 py-3 flex items-center justify-between gap-3 shadow-xs ${
+          className={`ss-glass mb-5 rounded-xl border px-4 py-3 flex items-center justify-between gap-3 shadow-[var(--ss-shadow-card)] ${
             notice.tone === 'success'
               ? 'bg-[var(--ss-success-bg)] border-[var(--ss-success-border)] text-[var(--ss-ink-primary)]'
               : 'bg-[var(--ss-danger-bg)] border-[var(--ss-danger-border)] text-[var(--ss-danger)]'

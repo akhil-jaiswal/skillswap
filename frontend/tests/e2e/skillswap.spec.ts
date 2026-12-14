@@ -2,14 +2,14 @@ import { mkdirSync } from 'node:fs';
 import path from 'node:path';
 import { expect, test } from '@playwright/test';
 
-const SCREENSHOT_DIR = path.resolve(process.cwd(), '../docs/screenshots/phase-03');
+const SCREENSHOT_DIR = path.resolve(process.cwd(), '../docs/screenshots/phase-05');
 
-test.describe('SkillSwap Phase 3 Regression, Responsive & Screenshot Verification', () => {
+test.describe('SkillSwap Master UI Redesign & Regression E2E Verification', () => {
   test.beforeAll(() => {
     mkdirSync(SCREENSHOT_DIR, { recursive: true });
   });
 
-  test('E2E-01: Roll No visibility and zero horizontal overflow across 360px, 390px, 768px, 1024px, and 1440px', async ({
+  test('E2E-01: Dashboard landing, Roll No visibility, and zero horizontal overflow across 360px, 390px, 768px, 1024px, and 1440px', async ({
     page
   }) => {
     const viewports = [
@@ -21,7 +21,9 @@ test.describe('SkillSwap Phase 3 Regression, Responsive & Screenshot Verificatio
     ];
 
     await page.goto('/');
-    await expect(page.getByTestId('marketplace-stat-offers')).toHaveText('18');
+    await expect(page.getByRole('heading', { name: 'SkillSwap', level: 1 })).toBeVisible();
+    await expect(page.getByTestId('dash-metric-offers')).toHaveText('18');
+    await expect(page.getByRole('heading', { name: 'Why SkillSwap Works' })).toBeVisible();
 
     for (const vp of viewports) {
       await page.setViewportSize(vp);
@@ -32,12 +34,18 @@ test.describe('SkillSwap Phase 3 Regression, Responsive & Screenshot Verificatio
       const box = await rollBadge.boundingBox();
       expect(box).not.toBeNull();
       expect(box!.y).toBeLessThan(100);
+      expect(box!.x + box!.width).toBeLessThanOrEqual(vp.width);
 
       const hasHorizontalOverflow = await page.evaluate(() => {
         return document.documentElement.scrollWidth > window.innerWidth;
       });
       expect(hasHorizontalOverflow).toBe(false);
     }
+
+    // Also verify Marketplace via Hero CTA
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.getByRole('button', { name: /Explore Marketplace/i }).click();
+    await expect(page.getByTestId('marketplace-stat-offers')).toHaveText('18');
   });
 
   test('E2E-02: Combined Marketplace filtering, sorting, Escape-to-close booking sheet, and mobile navigation', async ({
@@ -45,8 +53,9 @@ test.describe('SkillSwap Phase 3 Regression, Responsive & Screenshot Verificatio
   }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto('/');
+    await page.getByRole('button', { name: /Explore Marketplace/i }).click();
 
-    // Combined filter: search + category + sort
+    // Combined filter: category + level + sort
     await page.getByLabel('Filter by category').selectOption('Programming');
     await page.getByLabel('Filter by skill level').selectOption('Intermediate');
     await page.getByLabel('Sort offers').selectOption('cost-asc');
@@ -73,6 +82,8 @@ test.describe('SkillSwap Phase 3 Regression, Responsive & Screenshot Verificatio
     await expect(page.getByRole('heading', { name: /Your learning journey/i })).toBeVisible();
     await mobileNav.getByRole('button', { name: 'Mentor' }).click();
     await expect(page.getByRole('heading', { name: /Share your knowledge/i })).toBeVisible();
+    await mobileNav.getByRole('button', { name: 'Home' }).click();
+    await expect(page.getByRole('heading', { name: 'Why SkillSwap Works' })).toBeVisible();
   });
 
   test('E2E-03: Book -> Debit -> Refresh -> Cancel -> Refund -> Slot released + Ledger reconciliation', async ({
@@ -80,6 +91,7 @@ test.describe('SkillSwap Phase 3 Regression, Responsive & Screenshot Verificatio
   }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto('/');
+    await page.getByRole('button', { name: /Explore Marketplace/i }).click();
 
     const sidebar = page.locator('aside');
     await sidebar.getByRole('button', { name: /Sana Kapoor/i }).click();
@@ -128,7 +140,14 @@ test.describe('SkillSwap Phase 3 Regression, Responsive & Screenshot Verificatio
 
     const sidebar = page.locator('aside');
 
+    // 0. Capture Home Dashboard Desktop screenshot
+    await expect(page.getByRole('heading', { name: 'Why SkillSwap Works' })).toBeVisible();
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await page.waitForTimeout(250);
+    await page.screenshot({ path: path.join(SCREENSHOT_DIR, '00-dashboard-desktop.png') });
+
     // 1. Capture Marketplace Desktop screenshot
+    await page.getByRole('button', { name: /Explore Marketplace/i }).click();
     await expect(page.getByTestId('offer-card-offer-python-fundamentals')).toBeVisible();
     await page.evaluate(() => window.scrollTo(0, 0));
     await page.waitForTimeout(250);
@@ -204,7 +223,7 @@ test.describe('SkillSwap Phase 3 Regression, Responsive & Screenshot Verificatio
     await page.screenshot({ path: path.join(SCREENSHOT_DIR, '06-marketplace-mobile.png') });
   });
 
-  test('E2E-05: SkillMatch recommendations, Smart Calendar, CSV export, Leaderboard, Dark Mode persistence, Demo Guide & Reset Demo', async ({
+  test('E2E-05: SkillMatch recommendations, Smart Calendar, CSV export, Leaderboard, Dark/Light persistence, Demo Guide & Reset Demo', async ({
     page
   }) => {
     const consoleErrors: string[] = [];
@@ -219,6 +238,7 @@ test.describe('SkillSwap Phase 3 Regression, Responsive & Screenshot Verificatio
 
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto('/');
+    await page.getByRole('button', { name: /Explore Marketplace/i }).click();
 
     const sidebar = page.locator('aside');
 
@@ -243,8 +263,10 @@ test.describe('SkillSwap Phase 3 Regression, Responsive & Screenshot Verificatio
 
     // 3. Refund Intelligence inside Cancel dialog
     await page.getByRole('button', { name: /Cancel \(Refund 3 cr\)/i }).click();
-    await expect(page.getByTestId('refund-intelligence-panel')).toBeVisible();
-    await expect(page.getByTestId('refund-intelligence-panel')).toContainText('Full-Refund Deadline');
+    const refundPanel = page.getByTestId('refund-intelligence-panel');
+    await expect(refundPanel).toBeVisible();
+    await expect(refundPanel).toContainText('Full-Refund Deadline');
+    await expect(refundPanel).toContainText('Refund Type');
     await page.getByRole('button', { name: 'Keep Booking' }).click();
 
     // 4. Credit Wallet CSV Export & CreditGuard bar
@@ -266,13 +288,14 @@ test.describe('SkillSwap Phase 3 Regression, Responsive & Screenshot Verificatio
       .click();
     await expect(page.getByTestId('leaderboard-row-member-devon')).toContainText('+2 cr');
 
-    // 6. Dark Mode toggles cleanly and persists across browser refresh
-    await page.getByRole('button', { name: 'Dark theme' }).click();
-    await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
-    await page.reload();
+    // 6. Dark default + Light/Dark persistence across browser refresh
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
     await page.getByRole('button', { name: 'Light theme' }).click();
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
+    await page.reload();
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
+    await page.getByRole('button', { name: 'Dark theme' }).click();
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
 
     // 7. How to demo guide & Reset Demo
     await page.getByRole('button', { name: /How to demo/i }).click();
@@ -282,6 +305,74 @@ test.describe('SkillSwap Phase 3 Regression, Responsive & Screenshot Verificatio
     await page.getByRole('button', { name: 'Reset Demo' }).click();
     await page.getByRole('button', { name: 'Confirm Reset' }).click();
     await expect(page.getByText(/Demo workspace reset/i)).toBeVisible();
+
+    expect(consoleErrors).toEqual([]);
+  });
+
+  test('E2E-06: SkillSwap Copilot guided assistant, quick search jump, and Challenge Coverage cards', async ({
+    page
+  }) => {
+    const consoleErrors: string[] = [];
+    page.on('console', (msg) => {
+      if (msg.type() === 'error') {
+        consoleErrors.push(msg.text());
+      }
+    });
+
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto('/');
+
+    // 1. Verify Dashboard Hero + 6 metric cards + Challenge Coverage cards
+    await expect(page.getByTestId('dash-metric-credits')).toBeVisible();
+    await expect(page.getByTestId('dash-metric-bookings')).toBeVisible();
+    await expect(page.getByTestId('dash-metric-completed')).toBeVisible();
+    await expect(page.getByTestId('dash-metric-offers')).toHaveText('18');
+    await expect(page.getByTestId('dash-metric-integrity')).toHaveText('Verified');
+    await expect(page.getByTestId('dash-metric-matches')).toBeVisible();
+
+    // 2. Top header quick search jumps straight into filtered Marketplace
+    const quickSearch = page.getByLabel('Quick search skills or mentors');
+    await quickSearch.fill('Python');
+    await quickSearch.press('Enter');
+    await expect(page.getByTestId('offer-card-offer-python-fundamentals')).toBeVisible();
+    await expect(page.getByTestId('marketplace-result-count')).toContainText('Showing 1 of 18');
+
+    // Clear filter and return home via sidebar
+    await page.getByRole('button', { name: /Clear filters/i }).click();
+    await page.locator('aside').getByRole('button', { name: /Home \/ Dashboard/i }).click();
+
+    // 3. SkillSwap Copilot opens, gives contextual tip, answers prompts & custom questions
+    await page.getByTestId('copilot-launcher').click();
+    const copilotPanel = page.getByTestId('copilot-panel');
+    await expect(copilotPanel).toBeVisible();
+    await expect(copilotPanel).toContainText('Guided Product Manual');
+
+    await copilotPanel.getByRole('button', { name: 'Explain the 2-hour refund rule' }).click();
+    await expect(copilotPanel).toContainText('Math.floor(cost / 2)');
+
+    await copilotPanel.getByRole('button', { name: 'Start demo guide' }).click();
+    await expect(copilotPanel).toContainText('booking-started-recently');
+
+    await page.waitForTimeout(220);
+    await page.screenshot({ path: path.join(SCREENSHOT_DIR, '08-copilot-desktop.png') });
+
+    // Trigger deep-link inside assistant reply
+    await copilotPanel.getByRole('button', { name: /Open Full Demo Guide/i }).click();
+    await expect(page.getByRole('dialog', { name: /How to Demo SkillSwap/i })).toBeVisible();
+    await page.keyboard.press('Escape');
+
+    // Escape closes Copilot panel too
+    await page.keyboard.press('Escape');
+    await expect(copilotPanel).toBeHidden();
+
+    // Check Copilot open on 390px mobile has zero horizontal overflow
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.getByTestId('copilot-launcher').click();
+    await expect(page.getByTestId('copilot-panel')).toBeVisible();
+    const mobileOverflow = await page.evaluate(() => {
+      return document.documentElement.scrollWidth > window.innerWidth;
+    });
+    expect(mobileOverflow).toBe(false);
 
     expect(consoleErrors).toEqual([]);
   });

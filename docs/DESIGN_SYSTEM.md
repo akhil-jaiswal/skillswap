@@ -1,76 +1,74 @@
-# SkillSwap — Design System Specification
+# SkillSwap — Design System Specification (Dark Luxury Edition)
 
-**Creative Direction:** Modern Editorial × Premium Fintech × Contemporary Learning Marketplace  
+**Creative Direction:** Dark Luxury Midnight Glass × Fintech Precision × Academia-OS-Inspired Knowledge Dashboard  
+**Default Theme:** `dark` (`data-theme="dark"`), with full persisted `Light / Dark / System` theme switching (`skillswap_theme_preference`).  
 **Roll No:** `2601010023`
 
 ---
 
 ## 1. Color Tokens (`frontend/src/styles/tokens.css`)
 
-### Core Surfaces & Palette
+### Dark Luxury Primary Palette (`:root[data-theme='dark']`)
 | Token | Value | Usage |
 | --- | --- | --- |
-| `--ss-bg-canvas` | `#F5F6F0` | Warm editorial paper page background |
-| `--ss-bg-surface` | `#FFFFFF` | Primary elevated cards, sidebar, sheets, dialogs |
-| `--ss-bg-elevated` | `#FCFCF9` | Subtle secondary strips (mobile switcher bar) |
-| `--ss-bg-muted` | `#ECEFE7` | Interactive neutral chips, secondary surfaces |
-| `--ss-bg-accent-soft` | `#E5EFE7` | Soft forest-tinted policy & feature badges |
-| `--ss-bg-lime-soft` | `#ECF7DE` | Active selection & subtle editorial callouts |
-| `--ss-bg-amber-soft` | `#FDF4E3` | Time-credit cost badges & rating displays |
+| `--ss-bg-canvas` | `#071321` | Deep midnight canvas with subtle radial ambient gradients |
+| `--ss-bg-surface` | `rgba(11, 27, 45, 0.84)` | Primary frosted glass surfaces (`.ss-glass`) |
+| `--ss-bg-surface-2` | `rgba(8, 20, 36, 0.78)` | Nested inset containers, form fields, modal summary panels |
+| `--ss-bg-elevated` | `rgba(16, 37, 60, 0.92)` | Elevated glass cards, sidebar cards, modals, sheets (`.ss-glass-elevated`) |
+| `--ss-bg-muted` | `rgba(19, 44, 71, 0.9)` | Neutral filter pills, subtle badges, hover fills |
+| `--ss-bg-accent-soft` | `rgba(0, 194, 168, 0.14)` | Selected pills, active nav highlights, callout banners |
+| `--ss-bg-amber-soft` | `rgba(242, 198, 109, 0.14)` | Credit badge surfaces and rating banners |
+| `--ss-brand-primary` | `#00c2a8` | Primary teal accent |
+| `--ss-accent-cyan` | `#4de2e6` | Cyan glow accent, active counters, KPI highlights |
+| `--ss-accent-violet` | `#7c6cff` | Reserve/secondary differentiator accent |
+| `--ss-accent-green` | `#4ce07b` | Positive completion and earning highlights |
+| `--ss-credit-gold` | `#f2c66d` | Time-credit emblem, held credits, and star rating accents |
+| `--ss-ink-primary` | `#f5faff` | High-contrast headings and primary text |
+| `--ss-ink-secondary` | `#a8c0d6` | Body descriptions and table headers |
+| `--ss-ink-muted` | `#6d8296` | Auxiliary timestamps and IDs |
+| `--ss-border-subtle` | `rgba(86, 211, 255, 0.18)` | Crisp cyan-tinted glass borders |
+| `--ss-border-strong` | `rgba(86, 211, 255, 0.36)` | Focused controls and highlighted cards |
 
-### Brand & Typography Ink
+### Light Mode Companion Palette (`:root`)
 | Token | Value | Usage |
 | --- | --- | --- |
-| `--ss-brand-primary` | `#163E32` | Primary CTAs, active sidebar pill, wallet card, roll badge |
-| `--ss-brand-primary-hover` | `#0F2D24` | Primary button hover state |
-| `--ss-accent-lime` | `#C8E6A4` | High-contrast accent against forest green surfaces |
-| `--ss-credit-gold` | `#D6A453` | Time-credit coin emblem & star rating highlight |
-| `--ss-credit-gold-ink` | `#8A5B14` | WCAG AA readable credit text on light surfaces |
-| `--ss-ink-primary` | `#15251F` | Headings, card titles, primary numeric values |
-| `--ss-ink-secondary` | `#536159` | Body descriptions, metadata, accessible subtitles |
-| `--ss-ink-muted` | `#69776F` | Monospace IDs, timestamps, auxiliary hints |
-| `--ss-border-subtle` | `#E0E5DE` | Card & toolbar hairlines |
-| `--ss-border-strong` | `#C4CEC4` | Secondary buttons & dashed empty states |
+| `--ss-bg-canvas` | `#f2f6fa` | Clean daylight canvas with soft ambient tint |
+| `--ss-bg-surface` | `rgba(255, 255, 255, 0.92)` | Light frosted surfaces |
+| `--ss-bg-surface-2` | `#eef4fa` | Nested form controls & recessed panels |
+| `--ss-bg-elevated` | `#ffffff` | Modals, elevated cards, sheets |
+| `--ss-brand-primary` | `#0b7a75` | Deep teal primary brand ink |
+| `--ss-ink-primary` | `#0b1826` | Primary light-mode typography |
 
 ### Semantic Status Tokens
-| State | Ink Token | Surface Token | Border Token |
-| --- | --- | --- | --- |
-| **Success** | `--ss-success` (`#176B45`) | `--ss-success-bg` (`#E8F5EE`) | `--ss-success-border` (`#B8DFCA`) |
-| **Error** | `--ss-danger` (`#B42318`) | `--ss-danger-bg` (`#FEF3F2`) | `--ss-danger-border` (`#FECDCA`) |
-| **Warning** | `--ss-warning` (`#9A5B13`) | `--ss-warning-bg` (`#FEF7E6`) | `--ss-warning-border` (`#F5D99B`) |
-| **Pending / Booked** | `--ss-pending` (`#1E4E8C`) | `--ss-pending-bg` (`#EDF4FC`) | `--ss-pending-border` (`#C2DAF5`) |
-| **Completed** | `--ss-completed` (`#163E32`) | `--ss-completed-bg` (`#E5EFE7`) | `--ss-completed-border` (`#BDD5C6`) |
-| **Cancelled** | `--ss-cancelled` (`#536159`) | `--ss-cancelled-bg` (`#EEF1EC`) | `--ss-cancelled-border` (`#D2D9CF`) |
-| **Fully Booked** | `--ss-fully-booked` (`#7A4B12`) | `--ss-fully-booked-bg` (`#FDF4E3`) | `--ss-fully-booked-border` (`#EED4A0`) |
+| State | Dark Ink | Dark Surface | Light Ink | Light Surface |
+| --- | --- | --- | --- | --- |
+| **Success / Completed** | `#4ce07b` | `rgba(76, 224, 123, 0.13)` | `#0e7a43` | `#e3f7ec` |
+| **Error** | `#ff7b7b` | `rgba(255, 107, 107, 0.14)` | `#b42318` | `#feeceb` |
+| **Warning** | `#f2c66d` | `rgba(242, 198, 109, 0.13)` | `#9a5b13` | `#fef6e4` |
+| **Pending / Booked** | `#67e8f9` | `rgba(77, 226, 230, 0.13)` | `#0e5aa7` | `#e7f2fe` |
+| **Cancelled** | `#a8c0d6` | `rgba(109, 130, 150, 0.16)` | `#52677a` | `#ebf0f5` |
 
 ---
 
-## 2. Typography
+## 2. Glassmorphism & CTA Utilities (`frontend/src/styles/index.css`)
 
-- **Display / Headings (`--ss-font-display`):** `Manrope`, `Plus Jakarta Sans`, system sans-serif fallback (`font-weight: 700–800`, tight tracking).
-- **Body (`--ss-font-sans`):** `Inter`, system sans-serif fallback (`font-weight: 400–600`).
-- **Monospace (`--ss-font-mono`):** `JetBrains Mono`, system monospace fallback for `Roll No: 2601010023`, booking IDs, and transaction IDs.
-- **Numeric Discipline:** `.tabular-nums` (`font-variant-numeric: tabular-nums`) applied across all wallet balances, credit costs, active booking counters, and ledger rows.
-
----
-
-## 3. Elevation, Radii & Focus System
-
-- **Radii:** `--ss-radius-sm` (`0.5rem`), `--ss-radius-md` (`0.75rem`), `--ss-radius-card` (`1rem`), `--ss-radius-lg` (`1.25rem`), `--ss-radius-pill` (`9999px`).
-- **Shadows:** Restrained layered ink shadows (`--ss-shadow-card`, `--ss-shadow-card-hover`, `--ss-shadow-elevated`).
-- **Focus Ring (`--ss-focus-ring`):** Double-ring lime + forest outline applied via `:focus-visible` across buttons, links, inputs, selects, and textareas.
-- **Z-Index Layers:** Sticky top header (`30`), mobile bottom navigation (`35`), modals/sheets (`50`), status toast (`60`).
+- **`.ss-glass`:** `var(--ss-bg-surface)`, `1px solid var(--ss-border-subtle)`, `var(--ss-shadow-card)`, `backdrop-filter: blur(16px)`.
+- **`.ss-glass-elevated`:** `var(--ss-bg-elevated)`, `1px solid var(--ss-border-subtle)`, `var(--ss-shadow-card)`, `backdrop-filter: blur(20px)`.
+- **`.ss-cta-glow`:** Linear gradient `#00c2a8 -> #4de2e6` with dark ink `#051824` (ensuring high WCAG contrast on all primary CTAs and active pills in both dark and light themes) plus `--ss-glow-primary`.
 
 ---
 
-## 4. Motion & Reduced-Motion Support
+## 3. Typography, Accessibility & Motion
 
-- **Interaction Timing:** `140ms–200ms` (`--ss-duration-fast: 140ms`, `--ss-duration-base: 200ms`) with standard easing `cubic-bezier(0.2, 0.8, 0.2, 1)`.
-- **Micro-Interactions:** Subtle tab transition, card hover elevation, booking side/bottom sheet entrance, modal confirmation scales, and status banner slide-in.
-- **Accessibility:** `@media (prefers-reduced-motion: reduce)` collapses transitions and animations to `0.01ms` and disables smooth scroll.
+- **Display / Headings (`--ss-font-display`):** `Plus Jakarta Sans`, `Inter`, system fallback.
+- **Body (`--ss-font-sans`):** `Inter`, system fallback.
+- **Monospace (`--ss-font-mono`):** `JetBrains Mono` for `Roll No: 2601010023`, booking IDs, and ledger references.
+- **Numeric Discipline:** `.tabular-nums` applied to all balances, escrowed amounts, costs, and table columns.
+- **Z-Index Layers:** Sticky top header (`30`), mobile bottom navigation (`35`), `SkillSwap Copilot` floating panel (`45`), modals/sheets (`50`), status banner (`60`).
+- **Accessibility & Motion:** Double focus ring (`--ss-focus-ring`), Escape-to-close on all dialogs and the Copilot panel, `@media (prefers-reduced-motion: reduce)` support.
 
 ---
 
-## 5. Custom Category SVG System (`CategoryArtwork.tsx`)
+## 4. Custom Category SVG System (`CategoryArtwork.tsx`)
 
-Original inline SVG illustrations with consistent `1.75px` forest strokes, `#C8E6A4` lime accents, and `#D6A453` gold highlights differentiate all eight categories (`Programming`, `Web & UI`, `Design`, `Developer Tools`, `Communication`, `Data & Analytics`, `Creative Arts`, `Career`) plus the `HeroExchangeIllustration` two-way peer credit graphic without external image dependencies.
+Inline theme-aware SVGs covering all 8 categories (`Programming`, `Web & UI`, `Design`, `Developer Tools`, `Communication`, `Data & Analytics`, `Creative Arts`, `Career`) plus the `HeroExchangeIllustration` diagram rendered on the Dashboard Hero without external image assets.

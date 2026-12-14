@@ -2,7 +2,8 @@ import { useCallback, useEffect, useState } from 'react';
 import type { ModuleTab } from '../types/skillswap.ts';
 
 const PATH_TO_TAB: Record<string, ModuleTab> = {
-  '/': 'marketplace',
+  '/': 'dashboard',
+  '/dashboard': 'dashboard',
   '/marketplace': 'marketplace',
   '/booking': 'booking',
   '/wallet': 'wallet',
@@ -11,7 +12,8 @@ const PATH_TO_TAB: Record<string, ModuleTab> = {
 };
 
 const TAB_TO_PATH: Record<ModuleTab, string> = {
-  marketplace: '/',
+  dashboard: '/',
+  marketplace: '/marketplace',
   booking: '/booking',
   wallet: '/wallet',
   sessions: '/sessions',
@@ -20,7 +22,7 @@ const TAB_TO_PATH: Record<ModuleTab, string> = {
 
 function resolveTabFromPathname(pathname: string): ModuleTab {
   const normalized = pathname === '/' ? '/' : pathname.replace(/\/+$/, '');
-  return PATH_TO_TAB[normalized] ?? 'marketplace';
+  return PATH_TO_TAB[normalized] ?? 'dashboard';
 }
 
 export function useRouteTab(): [ModuleTab, (nextTab: ModuleTab) => void] {

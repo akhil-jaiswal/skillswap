@@ -81,22 +81,22 @@ export function SessionBookingHub({
 
   return (
     <section aria-labelledby="booking-hub-heading" className="space-y-6">
-      <div className="rounded-2xl bg-[var(--ss-bg-surface)] border border-[var(--ss-border-subtle)] p-6 shadow-[var(--ss-shadow-card)] space-y-2">
-        <div className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[var(--ss-brand-primary)] bg-[var(--ss-bg-lime-soft)] px-3 py-1 rounded-full">
+      <div className="ss-glass-elevated rounded-2xl p-6 space-y-2">
+        <div className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[var(--ss-brand-primary)] bg-[var(--ss-bg-accent-soft)] border border-[var(--ss-border-strong)] px-3 py-1 rounded-full">
           <CalendarClock className="w-3.5 h-3.5" />
           <span>Session Booking</span>
         </div>
-        <h1 id="booking-hub-heading" className="text-2xl font-extrabold tracking-tight">
+        <h1 id="booking-hub-heading" className="text-2xl font-extrabold tracking-tight text-[var(--ss-ink-primary)]">
           Reserve a peer session with escrowed time credits
         </h1>
         <p className="text-sm text-[var(--ss-ink-secondary)]">
-          Booking as <strong>{activeMember.name}</strong> ({activeMember.availableCredits}{' '}
+          Booking as <strong className="text-[var(--ss-ink-primary)]">{activeMember.name}</strong> ({activeMember.availableCredits}{' '}
           available · {activeBookingsCount}/3 active bookings).
         </p>
       </div>
 
       {confirmedReceipt && (
-        <div className="rounded-2xl bg-[var(--ss-success-bg)] border border-[var(--ss-success-border)] p-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+        <div className="ss-glass rounded-2xl bg-[var(--ss-success-bg)] border border-[var(--ss-success-border)] p-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
           <div className="space-y-1">
             <div className="flex items-center gap-2 font-bold text-[var(--ss-success)]">
               <CheckCircle2 className="w-5 h-5" />
@@ -110,24 +110,24 @@ export function SessionBookingHub({
           <button
             type="button"
             onClick={onNavigateToSessions}
-            className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-[var(--ss-brand-primary)] text-white text-sm font-semibold cursor-pointer shrink-0"
+            className="ss-cta-glow inline-flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-bold cursor-pointer shrink-0"
           >
             <span>View My Sessions</span>
-            <ArrowRight className="w-4 h-4 text-[var(--ss-accent-lime)]" />
+            <ArrowRight className="w-4 h-4" />
           </button>
         </div>
       )}
 
       {bookableOffers.length === 0 ? (
-        <div className="rounded-2xl bg-[var(--ss-bg-surface)] border border-dashed border-[var(--ss-border-strong)] p-10 text-center space-y-2">
-          <p className="font-semibold">No peer offers currently have open future slots.</p>
+        <div className="ss-glass rounded-2xl border-dashed border-[var(--ss-border-strong)] p-10 text-center space-y-2">
+          <p className="font-semibold text-[var(--ss-ink-primary)]">No peer offers currently have open future slots.</p>
           <p className="text-sm text-[var(--ss-ink-secondary)]">
             Switch members or add open slots from Mentor Desk to test booking flows.
           </p>
         </div>
       ) : (
         <form onSubmit={handleSubmit} className="grid grid-cols-1 lg:grid-cols-5 gap-6 items-start">
-          <div className="lg:col-span-3 rounded-2xl bg-[var(--ss-bg-surface)] border border-[var(--ss-border-subtle)] p-6 shadow-[var(--ss-shadow-card)] space-y-5">
+          <div className="lg:col-span-3 ss-glass-elevated rounded-2xl p-6 space-y-5">
             {inlineError && (
               <div
                 role="alert"
@@ -139,7 +139,7 @@ export function SessionBookingHub({
             )}
 
             <div className="space-y-2">
-              <label htmlFor="hub-offer-select" className="block text-sm font-semibold">
+              <label htmlFor="hub-offer-select" className="block text-sm font-semibold text-[var(--ss-ink-primary)]">
                 1. Choose Skill Offer
               </label>
               <select
@@ -149,7 +149,7 @@ export function SessionBookingHub({
                   setSelectedOfferId(e.target.value);
                   setInlineError(null);
                 }}
-                className="w-full rounded-xl border border-[var(--ss-border-subtle)] bg-[var(--ss-bg-canvas)] px-3.5 py-2.5 text-sm font-medium"
+                className="w-full rounded-xl border border-[var(--ss-border-subtle)] bg-[var(--ss-bg-surface-2)] text-[var(--ss-ink-primary)] px-3.5 py-2.5 text-sm font-medium focus:outline-none focus:border-[var(--ss-border-strong)]"
               >
                 {bookableOffers.map((offer) => (
                   <option key={offer.id} value={offer.id}>
@@ -162,18 +162,18 @@ export function SessionBookingHub({
 
             {selectedOffer && (
               <div className="space-y-2">
-                <label className="block text-sm font-semibold">2. Choose an Open Future Slot</label>
+                <label className="block text-sm font-semibold text-[var(--ss-ink-primary)]">2. Choose an Open Future Slot</label>
                 <div className="space-y-2">
                   {openSlotsForOffer.map((slot) => (
                     <label
                       key={slot.id}
-                      className={`flex items-center justify-between p-3 rounded-xl border cursor-pointer ${
+                      className={`flex items-center justify-between p-3 rounded-xl border cursor-pointer transition ${
                         resolvedSlotId === slot.id
-                          ? 'border-[var(--ss-brand-primary)] bg-[var(--ss-bg-lime-soft)]/70'
-                          : 'border-[var(--ss-border-subtle)]'
+                          ? 'border-[var(--ss-border-strong)] bg-[var(--ss-bg-accent-soft)]'
+                          : 'bg-[var(--ss-bg-surface-2)] border-[var(--ss-border-subtle)] hover:border-[var(--ss-border-strong)]'
                       }`}
                     >
-                      <span className="flex items-center gap-2.5 text-sm font-medium">
+                      <span className="flex items-center gap-2.5 text-sm font-medium text-[var(--ss-ink-primary)]">
                         <input
                           type="radio"
                           name="hubSlot"
@@ -186,7 +186,7 @@ export function SessionBookingHub({
                         />
                         {formatSlotWindow(slot.startTime, slot.endTime)}
                       </span>
-                      <span className="text-xs font-semibold text-[var(--ss-success)] bg-[var(--ss-success-bg)] px-2 py-0.5 rounded-full">
+                      <span className="text-xs font-semibold text-[var(--ss-success)] bg-[var(--ss-success-bg)] border border-[var(--ss-success-border)] px-2 py-0.5 rounded-full">
                         OPEN
                       </span>
                     </label>
@@ -196,7 +196,7 @@ export function SessionBookingHub({
             )}
 
             <div className="space-y-1.5">
-              <label htmlFor="hub-note" className="block text-sm font-semibold">
+              <label htmlFor="hub-note" className="block text-sm font-semibold text-[var(--ss-ink-primary)]">
                 3. Session Goal / Context
               </label>
               <textarea
@@ -206,13 +206,13 @@ export function SessionBookingHub({
                 value={note}
                 onChange={(e) => setNote(e.target.value)}
                 placeholder="What specific problem, code review, or concept do you want to cover?"
-                className="w-full rounded-xl border border-[var(--ss-border-subtle)] bg-[var(--ss-bg-canvas)] px-3.5 py-2.5 text-sm"
+                className="w-full rounded-xl border border-[var(--ss-border-subtle)] bg-[var(--ss-bg-surface-2)] text-[var(--ss-ink-primary)] px-3.5 py-2.5 text-sm focus:outline-none focus:border-[var(--ss-border-strong)]"
               />
             </div>
           </div>
 
           {selectedOffer && (
-            <aside className="lg:col-span-2 rounded-2xl bg-[var(--ss-bg-surface)] border border-[var(--ss-border-subtle)] p-6 shadow-[var(--ss-shadow-card)] space-y-4">
+            <aside className="lg:col-span-2 ss-glass-elevated rounded-2xl p-6 space-y-4">
               <div className="flex items-center gap-2 text-sm font-bold text-[var(--ss-brand-primary)]">
                 <ShieldCheck className="w-4 h-4" />
                 <span>4. Review & Confirm Escrow</span>
@@ -220,11 +220,11 @@ export function SessionBookingHub({
               <div className="space-y-2 text-sm">
                 <div className="flex justify-between">
                   <span className="text-[var(--ss-ink-secondary)]">Mentor</span>
-                  <span className="font-semibold">{selectedOffer.mentorName}</span>
+                  <span className="font-semibold text-[var(--ss-ink-primary)]">{selectedOffer.mentorName}</span>
                 </div>
                 <div className="flex justify-between tabular-nums">
                   <span className="text-[var(--ss-ink-secondary)]">Active Bookings</span>
-                  <span className="font-semibold">{activeBookingsCount} / 3</span>
+                  <span className="font-semibold text-[var(--ss-ink-primary)]">{activeBookingsCount} / 3</span>
                 </div>
                 <div className="flex justify-between tabular-nums">
                   <span className="text-[var(--ss-ink-secondary)]">Session Cost</span>
@@ -235,10 +235,10 @@ export function SessionBookingHub({
                 </div>
                 <div className="flex justify-between tabular-nums">
                   <span className="text-[var(--ss-ink-secondary)]">Your Available Credits</span>
-                  <span className="font-semibold">{activeMember.availableCredits} credits</span>
+                  <span className="font-semibold text-[var(--ss-ink-primary)]">{activeMember.availableCredits} credits</span>
                 </div>
                 <div className="flex justify-between tabular-nums pt-2 border-t border-[var(--ss-border-subtle)]">
-                  <span className="font-semibold">Balance After Booking</span>
+                  <span className="font-semibold text-[var(--ss-ink-primary)]">Balance After Booking</span>
                   <span className="font-bold text-[var(--ss-brand-primary)]">
                     {activeMember.availableCredits - selectedOffer.creditCost} credits
                   </span>
@@ -252,7 +252,13 @@ export function SessionBookingHub({
                   !resolvedSlotId ||
                   activeMember.availableCredits < selectedOffer.creditCost
                 }
-                className="w-full py-3 px-4 rounded-xl bg-[var(--ss-brand-primary)] text-white text-sm font-semibold hover:bg-[var(--ss-brand-primary-hover)] transition cursor-pointer disabled:opacity-50"
+                className={`w-full py-3 px-4 rounded-xl text-sm font-bold transition ${
+                  mutating ||
+                  !resolvedSlotId ||
+                  activeMember.availableCredits < selectedOffer.creditCost
+                    ? 'bg-[var(--ss-bg-muted)] text-[var(--ss-ink-muted)] border border-[var(--ss-border-subtle)] cursor-not-allowed'
+                    : 'ss-cta-glow cursor-pointer'
+                }`}
               >
                 {activeMember.availableCredits < selectedOffer.creditCost
                   ? 'Insufficient Available Credits'

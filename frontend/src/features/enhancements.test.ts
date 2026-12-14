@@ -4,6 +4,8 @@ import { buildMemberLedgerCsv, escapeCsvTextCell } from './csvExport.ts';
 import { computeMentorLeaderboard } from './leaderboard.ts';
 import { TWO_HOURS_MS, computeRefundBreakdown } from './refundMath.ts';
 import { computeSkillMatchRecommendations } from './skillMatch.ts';
+import { resolveSwapBotReply } from './swapbot/swapbotKnowledge.ts';
+import { WALKTHROUGH_STEPS } from './swapbot/walkthroughSteps.ts';
 
 function buildFixtureWorkspace(nowMs: number): WorkspaceState {
   const iso = (offsetMins: number) => new Date(nowMs + offsetMins * 60_000).toISOString();
@@ -248,5 +250,33 @@ describe('Phase 4.1 Frontend Enhancements Unit Tests', () => {
     expect(oneMsLate.isFullRefundWindow).toBe(false);
     expect(oneMsLate.currentEstimatedRefund).toBe(1);
     expect(oneMsLate.nonRefundableAmount).toBe(2);
+  });
+
+  it('SwapBot knowledge answers live member balance, Hinglish queries, refund math, and fallback topics', () => {
+    const nowMs = Date.parse('2026-12-14T12:00:00.000Z');
+    const ws = buildFixtureWorkspace(nowMs);
+    const sana = ws.members[0]!;
+
+    const bal = resolveSwapBotReply('Show my current balance.', sana, ws);
+    expect(bal.text).toContain('Sana Kapoor');
+    expect(bal.text).toContain('10 available credits');
+    expect(bal.action?.tab).toBe('wallet');
+
+    const hinglishRefund = resolveSwapBotReply('refund kitna milega?', sana, ws);
+    expect(hinglishRefund.text).toContain('Math.floor(originalCost / 2)');
+    expect(hinglishRefund.action?.tab).toBe('sessions');
+
+    const unknown = resolveSwapBotReply('tell me a random poem about Mars', sana, ws);
+    expect(unknown.text).toContain('SwapBot');
+    expect(unknown.suggestions?.length).toBeGreaterThanOrEqual(3);
+  });
+
+  it('Walkthrough defines all 12 sequential interactive steps across app modules', () => {
+    expect(WALKTHROUGH_STEPS).toHaveLength(12);
+    expect(WALKTHROUGH_STEPS[0]?.tab).toBe('dashboard');
+    expect(WALKTHROUGH_STEPS[1]?.tab).toBe('marketplace');
+    expect(WALKTHROUGH_STEPS[6]?.tab).toBe('wallet');
+    expect(WALKTHROUGH_STEPS[7]?.tab).toBe('sessions');
+    expect(WALKTHROUGH_STEPS[9]?.tab).toBe('mentor');
   });
 });

@@ -1,74 +1,52 @@
-# SkillSwap — Design System Specification (Dark Luxury Edition)
+# SkillSwap — Midnight Spatial Design System Specification
 
-**Creative Direction:** Dark Luxury Midnight Glass × Fintech Precision × Academia-OS-Inspired Knowledge Dashboard  
-**Default Theme:** `dark` (`data-theme="dark"`), with full persisted `Light / Dark / System` theme switching (`skillswap_theme_preference`).  
+**Creative Direction:** Minimal Spatial UI × Subtle Frosted Glass × Futuristic Interactive Companion  
+**Default Theme:** `dark` (`data-theme="dark"` — Midnight Spatial), with Light / Dark / System switching persisted in `localStorage` (`skillswap_theme_preference`) and optional Reduced Motion preference (`skillswap_reduced_motion`).  
 **Roll No:** `2601010023`
 
 ---
 
 ## 1. Color Tokens (`frontend/src/styles/tokens.css`)
 
-### Dark Luxury Primary Palette (`:root[data-theme='dark']`)
+### Midnight Spatial Palette (`:root[data-theme='dark']`)
 | Token | Value | Usage |
 | --- | --- | --- |
-| `--ss-bg-canvas` | `#071321` | Deep midnight canvas with subtle radial ambient gradients |
-| `--ss-bg-surface` | `rgba(11, 27, 45, 0.84)` | Primary frosted glass surfaces (`.ss-glass`) |
-| `--ss-bg-surface-2` | `rgba(8, 20, 36, 0.78)` | Nested inset containers, form fields, modal summary panels |
-| `--ss-bg-elevated` | `rgba(16, 37, 60, 0.92)` | Elevated glass cards, sidebar cards, modals, sheets (`.ss-glass-elevated`) |
-| `--ss-bg-muted` | `rgba(19, 44, 71, 0.9)` | Neutral filter pills, subtle badges, hover fills |
-| `--ss-bg-accent-soft` | `rgba(0, 194, 168, 0.14)` | Selected pills, active nav highlights, callout banners |
-| `--ss-bg-amber-soft` | `rgba(242, 198, 109, 0.14)` | Credit badge surfaces and rating banners |
-| `--ss-brand-primary` | `#00c2a8` | Primary teal accent |
-| `--ss-accent-cyan` | `#4de2e6` | Cyan glow accent, active counters, KPI highlights |
-| `--ss-accent-violet` | `#7c6cff` | Reserve/secondary differentiator accent |
-| `--ss-accent-green` | `#4ce07b` | Positive completion and earning highlights |
-| `--ss-credit-gold` | `#f2c66d` | Time-credit emblem, held credits, and star rating accents |
-| `--ss-ink-primary` | `#f5faff` | High-contrast headings and primary text |
-| `--ss-ink-secondary` | `#a8c0d6` | Body descriptions and table headers |
-| `--ss-ink-muted` | `#6d8296` | Auxiliary timestamps and IDs |
-| `--ss-border-subtle` | `rgba(86, 211, 255, 0.18)` | Crisp cyan-tinted glass borders |
-| `--ss-border-strong` | `rgba(86, 211, 255, 0.36)` | Focused controls and highlighted cards |
+| `--ss-bg-canvas` | `#080F1D` | Deep midnight spatial background with restrained cyan & violet ambient radial highlights |
+| `--ss-bg-surface` | `rgba(16, 29, 48, 0.84)` | Primary glass surfaces (`.ss-glass`), sticky top header, mobile bottom bar |
+| `--ss-bg-surface-2` | `rgba(10, 20, 36, 0.78)` | Recessed form fields, dropdowns, summary containers, SwapBot bubbles |
+| `--ss-bg-elevated` | `#16243A` | Primary KPI cards, skill cards, CreditGuard panel, modals, SwapBot panel |
+| `--ss-ink-primary` | `#F4F8FF` | Headings and high-contrast values |
+| `--ss-ink-secondary` | `#A8C0D6` | Supporting labels and descriptions |
+| `--ss-accent-cyan` | `#55E5DF` | Spatial highlight, active navigation icon, SwapBot eyes, credit highlights |
+| `--ss-accent-violet` | `#818CF8` | Secondary accent, cancellation reserve bar, secondary CTAs |
+| `--ss-credit-gold` | `#F2C66D` | Credit emblem, held credits, star ratings |
+| `--ss-border-subtle` | `rgba(160, 190, 220, 0.14)` | Minimal subtle container borders |
 
-### Light Mode Companion Palette (`:root`)
+### Light Mode Companion (`:root`)
 | Token | Value | Usage |
 | --- | --- | --- |
-| `--ss-bg-canvas` | `#f2f6fa` | Clean daylight canvas with soft ambient tint |
-| `--ss-bg-surface` | `rgba(255, 255, 255, 0.92)` | Light frosted surfaces |
-| `--ss-bg-surface-2` | `#eef4fa` | Nested form controls & recessed panels |
-| `--ss-bg-elevated` | `#ffffff` | Modals, elevated cards, sheets |
-| `--ss-brand-primary` | `#0b7a75` | Deep teal primary brand ink |
-| `--ss-ink-primary` | `#0b1826` | Primary light-mode typography |
-
-### Semantic Status Tokens
-| State | Dark Ink | Dark Surface | Light Ink | Light Surface |
-| --- | --- | --- | --- | --- |
-| **Success / Completed** | `#4ce07b` | `rgba(76, 224, 123, 0.13)` | `#0e7a43` | `#e3f7ec` |
-| **Error** | `#ff7b7b` | `rgba(255, 107, 107, 0.14)` | `#b42318` | `#feeceb` |
-| **Warning** | `#f2c66d` | `rgba(242, 198, 109, 0.13)` | `#9a5b13` | `#fef6e4` |
-| **Pending / Booked** | `#67e8f9` | `rgba(77, 226, 230, 0.13)` | `#0e5aa7` | `#e7f2fe` |
-| **Cancelled** | `#a8c0d6` | `rgba(109, 130, 150, 0.16)` | `#52677a` | `#ebf0f5` |
+| `--ss-bg-canvas` | `#F4F7FB` | Crisp daylight editorial canvas |
+| `--ss-bg-surface` | `rgba(255, 255, 255, 0.9)` | Top header & mobile bar |
+| `--ss-bg-surface-2` | `#EDF2F8` | Recessed input & metric surfaces |
+| `--ss-bg-elevated` | `#FFFFFF` | Elevated cards and dialogs |
+| `--ss-brand-primary` | `#0B7A75` | Teal accent ink |
+| `--ss-ink-primary` | `#0B1826` | High-contrast daylight ink |
 
 ---
 
-## 2. Glassmorphism & CTA Utilities (`frontend/src/styles/index.css`)
+## 2. Spatial Motion System (`frontend/src/components/MotionPrimitives.tsx` & `index.css`)
 
-- **`.ss-glass`:** `var(--ss-bg-surface)`, `1px solid var(--ss-border-subtle)`, `var(--ss-shadow-card)`, `backdrop-filter: blur(16px)`.
-- **`.ss-glass-elevated`:** `var(--ss-bg-elevated)`, `1px solid var(--ss-border-subtle)`, `var(--ss-shadow-card)`, `backdrop-filter: blur(20px)`.
-- **`.ss-cta-glow`:** Linear gradient `#00c2a8 -> #4de2e6` with dark ink `#051824` (ensuring high WCAG contrast on all primary CTAs and active pills in both dark and light themes) plus `--ss-glow-primary`.
-
----
-
-## 3. Typography, Accessibility & Motion
-
-- **Display / Headings (`--ss-font-display`):** `Plus Jakarta Sans`, `Inter`, system fallback.
-- **Body (`--ss-font-sans`):** `Inter`, system fallback.
-- **Monospace (`--ss-font-mono`):** `JetBrains Mono` for `Roll No: 2601010023`, booking IDs, and ledger references.
-- **Numeric Discipline:** `.tabular-nums` applied to all balances, escrowed amounts, costs, and table columns.
-- **Z-Index Layers:** Sticky top header (`30`), mobile bottom navigation (`35`), `SkillSwap Copilot` floating panel (`45`), modals/sheets (`50`), status banner (`60`).
-- **Accessibility & Motion:** Double focus ring (`--ss-focus-ring`), Escape-to-close on all dialogs and the Copilot panel, `@media (prefers-reduced-motion: reduce)` support.
+- **Page Transitions (`PageTransition`):** Fade + subtle vertical translate (`~200ms`) keyed by route tab.
+- **Staggered Entrance (`StaggerRevealItem`):** Bounded sequential card entrance (`35ms` step) scoped to initial mount.
+- **Interactive Cards (`InteractiveCard`):** Pointer-responsive radial highlight + damped micro-tilt clamped to ~`±2.5deg` via direct DOM style refs without React rerenders.
+- **Animated Metrics (`AnimatedNumber`):** Smoothly interpolates real numeric changes (`~300ms`) and always settles on the authoritative backend value.
+- **Animated SVGs:** Pure transform/opacity orbital rings on `HeroExchangeIllustration` plus breathing/blinking/waving transforms on `SwapBotAvatar`.
+- **Accessibility & Visibility Throttling:** Automatically pauses CSS/rAF animations when `document.hidden === true` and honors both `@media (prefers-reduced-motion: reduce)` and user-selected `data-reduced-motion="true"`.
 
 ---
 
-## 4. Custom Category SVG System (`CategoryArtwork.tsx`)
+## 3. SwapBot Character & Architecture (`frontend/src/features/swapbot/`)
 
-Inline theme-aware SVGs covering all 8 categories (`Programming`, `Web & UI`, `Design`, `Developer Tools`, `Communication`, `Data & Analytics`, `Creative Arts`, `Career`) plus the `HeroExchangeIllustration` diagram rendered on the Dashboard Hero without external image assets.
+- **`SwapBotAvatar.tsx`:** Custom SVG robot using `requestAnimationFrame` cursor tracking (`±5.2px` pupil displacement, `±6.5deg` head tilt), zero per-move React state updates, automatic pointer-exit reset, coarse-pointer idle fallback, and expression states (`IDLE`, `CURIOUS`, `GREETING`, `GUIDING`, `THINKING`, `SUCCESS`, `CONCERNED`).
+- **`swapbotKnowledge.ts`:** Deterministic local English & Hinglish intent matcher powered by live member, credit, booking, and validation-notice state.
+- **`GuidedWalkthrough.tsx` & `walkthroughSteps.ts`:** 12-step spotlight + ring tutorial navigating cleanly across all modules with Previous/Next/Skip/Close, `Escape` dismissal, viewport-clamped positioning, and zero auto-mutations.

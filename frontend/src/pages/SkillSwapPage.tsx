@@ -1,10 +1,10 @@
-import { motion } from 'framer-motion';
 import { AlertTriangle, RefreshCw } from 'lucide-react';
 import { useState } from 'react';
 import { AppShell } from '../components/AppShell.tsx';
 import { DemoGuideModal } from '../components/DemoGuideModal.tsx';
-import { SkillBotWidget } from '../components/SkillBotWidget.tsx';
+import { PageTransition } from '../components/MotionPrimitives.tsx';
 import { StatusBanner } from '../components/StatusBanner.tsx';
+import { TechnicalInfoModal } from '../components/TechnicalInfoModal.tsx';
 import { CreditWallet } from '../features/CreditWallet.tsx';
 import { DashboardHome } from '../features/DashboardHome.tsx';
 import { MentorDesk } from '../features/MentorDesk.tsx';
@@ -12,6 +12,8 @@ import { MySessions } from '../features/MySessions.tsx';
 import { SessionBookingHub } from '../features/SessionBookingHub.tsx';
 import { SessionBookingModal } from '../features/SessionBookingModal.tsx';
 import { SkillMarketplace } from '../features/SkillMarketplace.tsx';
+import { GuidedWalkthrough } from '../features/swapbot/GuidedWalkthrough.tsx';
+import { SwapBotWidget } from '../features/swapbot/SwapBotWidget.tsx';
 import { useRouteTab } from '../hooks/useRouteTab.ts';
 import { useTheme } from '../hooks/useTheme.ts';
 import { useWorkspace } from '../hooks/useWorkspace.ts';
@@ -19,24 +21,14 @@ import type { Offer } from '../types/skillswap.ts';
 
 function WorkspaceSkeleton() {
   return (
-    <div className="space-y-6 animate-pulse" aria-label="Loading SkillSwap workspace">
-      <div className="h-56 rounded-3xl ss-glass border border-[var(--ss-border-subtle)]" />
-      <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-3.5">
-        {Array.from({ length: 6 }).map((_, i) => (
-          <div
-            key={i}
-            className="h-24 rounded-2xl ss-glass border border-[var(--ss-border-subtle)]"
-          />
+    <div className="space-y-5 animate-pulse" aria-label="Loading SkillSwap workspace">
+      <div className="h-52 rounded-3xl ss-glass" />
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        {Array.from({ length: 3 }).map((_, i) => (
+          <div key={i} className="h-28 rounded-2xl ss-glass" />
         ))}
       </div>
-      <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
-        {Array.from({ length: 6 }).map((_, i) => (
-          <div
-            key={i}
-            className="h-64 rounded-2xl ss-glass border border-[var(--ss-border-subtle)]"
-          />
-        ))}
-      </div>
+      <div className="h-44 rounded-2xl ss-glass" />
     </div>
   );
 }
@@ -46,7 +38,8 @@ export function SkillSwapPage() {
   const { preference: themePreference, setTheme } = useTheme();
   const [bookingOffer, setBookingOffer] = useState<Offer | null>(null);
   const [demoGuideOpen, setDemoGuideOpen] = useState(false);
-  const [marketplaceSearch, setMarketplaceSearch] = useState('');
+  const [techInfoOpen, setTechInfoOpen] = useState(false);
+  const [walkthroughOpen, setWalkthroughOpen] = useState(false);
 
   const {
     workspaceToken,
@@ -71,11 +64,6 @@ export function SkillSwapPage() {
     resetWorkspace
   } = useWorkspace();
 
-  const handleHeaderSearchSubmit = (query: string) => {
-    setMarketplaceSearch(query);
-    navigateTab('marketplace');
-  };
-
   return (
     <AppShell
       activeTab={activeTab}
@@ -85,28 +73,21 @@ export function SkillSwapPage() {
       activeMember={activeMember}
       onSwitchMember={switchMember}
       workspaceToken={workspaceToken}
-      workspaceVersion={version}
       onResetWorkspace={resetWorkspace}
       onReloadWorkspace={() => void reload()}
       mutating={mutating}
       themePreference={themePreference}
       onChangeTheme={setTheme}
       onOpenDemoGuide={() => setDemoGuideOpen(true)}
-      headerSearch={marketplaceSearch}
-      onHeaderSearchChange={(val) => {
-        setMarketplaceSearch(val);
-        if (activeTab === 'dashboard' && val.trim().length > 0) {
-          navigateTab('marketplace');
-        }
-      }}
-      onHeaderSearchSubmit={handleHeaderSearchSubmit}
+      onOpenTechInfo={() => setTechInfoOpen(true)}
+      onStartWalkthrough={() => setWalkthroughOpen(true)}
     >
       <StatusBanner notice={notice} onDismiss={clearNotice} />
 
       {loading && !workspace ? (
         <WorkspaceSkeleton />
       ) : loadError && !workspace ? (
-        <div className="rounded-2xl ss-glass-elevated border border-[var(--ss-danger-border)] p-8 max-w-xl mx-auto text-center space-y-4 shadow-[var(--ss-shadow-card)]">
+        <div className="rounded-2xl ss-glass-elevated border border-[var(--ss-danger-border)] p-8 max-w-xl mx-auto text-center space-y-4">
           <div className="w-12 h-12 rounded-2xl bg-[var(--ss-danger-bg)] text-[var(--ss-danger)] flex items-center justify-center mx-auto">
             <AlertTriangle className="w-6 h-6" />
           </div>
@@ -125,18 +106,12 @@ export function SkillSwapPage() {
         </div>
       ) : workspace && activeMember ? (
         <>
-          <motion.div
-            key={activeTab}
-            initial={{ opacity: 0.96, y: 4 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.14 }}
-          >
+          <PageTransition routeKey={activeTab}>
             {activeTab === 'dashboard' && (
               <DashboardHome
                 workspace={workspace}
                 activeMember={activeMember}
                 onNavigateTab={navigateTab}
-                onOpenDemoGuide={() => setDemoGuideOpen(true)}
               />
             )}
 
@@ -144,8 +119,6 @@ export function SkillSwapPage() {
               <SkillMarketplace
                 workspace={workspace}
                 activeMember={activeMember}
-                externalSearch={marketplaceSearch}
-                onExternalSearchChange={setMarketplaceSearch}
                 onSelectOfferToBook={(offer) => setBookingOffer(offer)}
                 onNavigateToMentorDesk={() => navigateTab('mentor')}
               />
@@ -188,7 +161,7 @@ export function SkillSwapPage() {
                 onCompleteBooking={completeBooking}
               />
             )}
-          </motion.div>
+          </PageTransition>
 
           <SessionBookingModal
             offer={bookingOffer}
@@ -199,22 +172,36 @@ export function SkillSwapPage() {
             onConfirmBooking={bookSession}
             onViewMySessions={() => navigateTab('sessions')}
           />
-
-          <DemoGuideModal
-            open={demoGuideOpen}
-            onClose={() => setDemoGuideOpen(false)}
-            workspace={workspace}
-          />
-
-          <SkillBotWidget
-            activeTab={activeTab}
-            activeMember={activeMember}
-            workspace={workspace}
-            onNavigateTab={navigateTab}
-            onOpenDemoGuide={() => setDemoGuideOpen(true)}
-          />
         </>
       ) : null}
+
+      <DemoGuideModal open={demoGuideOpen} onClose={() => setDemoGuideOpen(false)} workspace={workspace} />
+
+      <TechnicalInfoModal
+        open={techInfoOpen}
+        onClose={() => setTechInfoOpen(false)}
+        workspace={workspace}
+        workspaceToken={workspaceToken}
+        workspaceVersion={version}
+      />
+
+      <GuidedWalkthrough
+        open={walkthroughOpen}
+        activeTab={activeTab}
+        onNavigateTab={navigateTab}
+        onClose={() => setWalkthroughOpen(false)}
+      />
+
+      <SwapBotWidget
+        activeTab={activeTab}
+        activeMember={activeMember}
+        workspace={workspace}
+        notice={notice}
+        walkthroughOpen={walkthroughOpen}
+        onStartWalkthrough={() => setWalkthroughOpen(true)}
+        onNavigateTab={navigateTab}
+        onOpenDemoGuide={() => setDemoGuideOpen(true)}
+      />
     </AppShell>
   );
 }

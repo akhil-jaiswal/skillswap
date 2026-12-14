@@ -6,7 +6,6 @@ import {
   CheckCircle2,
   Clock,
   Coins,
-  GraduationCap,
   PauseCircle,
   PlayCircle,
   Plus,
@@ -161,62 +160,40 @@ export function MentorDesk({
 
   return (
     <section aria-labelledby="mentor-desk-heading" className="space-y-6">
-      {/* Studio Header */}
-      <div className="ss-glass-elevated rounded-2xl p-5 sm:p-6 space-y-5">
-        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-          <div className="space-y-1.5">
-            <div className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[var(--ss-brand-primary)] bg-[var(--ss-bg-accent-soft)] border border-[var(--ss-border-strong)] px-3 py-1 rounded-full">
-              <GraduationCap className="w-3.5 h-3.5" />
-              <span>Creator Studio · Mentor Desk</span>
-            </div>
-            <h1 id="mentor-desk-heading" className="text-2xl sm:text-3xl font-extrabold tracking-tight text-[var(--ss-ink-primary)]">
-              Share your knowledge.
-            </h1>
-            <p className="text-sm text-[var(--ss-ink-secondary)]">
-              Turn what you know into opportunities for others. Acting as{' '}
-              <strong className="text-[var(--ss-ink-primary)]">{activeMember.name}</strong>.
-            </p>
-          </div>
-
-          <button
-            type="button"
-            onClick={focusCreateOffer}
-            className="ss-cta-glow inline-flex items-center justify-center gap-2 rounded-xl px-5 py-2.5 text-sm font-bold transition cursor-pointer shrink-0"
+      {/* Compact Studio Header */}
+      <div
+        data-testid="mentor-studio-header"
+        className="flex flex-col md:flex-row md:items-end md:justify-between gap-4"
+      >
+        <div className="space-y-1">
+          <h1
+            id="mentor-desk-heading"
+            className="text-2xl sm:text-3xl font-extrabold tracking-tight text-[var(--ss-ink-primary)]"
           >
-            <Plus className="w-4 h-4" />
-            <span>Create Offer</span>
-          </button>
+            Share your knowledge.
+          </h1>
+          <p className="text-sm text-[var(--ss-ink-secondary)]">
+            Teach as <strong className="text-[var(--ss-ink-primary)]">{activeMember.name}</strong>{' '}
+            — {myOffers.length} offers · {mentorBookings.length} incoming ·{' '}
+            {completedMentorSessionsCount} completed (+{creditsEarned} cr earned).
+          </p>
         </div>
 
-        {/* Live Mentor Metrics */}
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-          <div className="rounded-xl bg-[var(--ss-bg-surface-2)] border border-[var(--ss-border-subtle)] p-3.5">
-            <div className="text-xs text-[var(--ss-ink-secondary)]">Published Offers</div>
-            <div className="text-2xl font-extrabold tabular-nums mt-0.5 text-[var(--ss-ink-primary)]">{myOffers.length}</div>
-          </div>
-          <div className="rounded-xl bg-[var(--ss-bg-surface-2)] border border-[var(--ss-border-subtle)] p-3.5">
-            <div className="text-xs text-[var(--ss-ink-secondary)]">Incoming Bookings</div>
-            <div className="text-2xl font-extrabold tabular-nums mt-0.5 text-[var(--ss-ink-primary)]">
-              {mentorBookings.length}
-            </div>
-          </div>
-          <div className="rounded-xl bg-[var(--ss-bg-surface-2)] border border-[var(--ss-border-subtle)] p-3.5">
-            <div className="text-xs text-[var(--ss-ink-secondary)]">Completed Sessions</div>
-            <div className="text-2xl font-extrabold tabular-nums mt-0.5 text-[var(--ss-brand-primary)]">
-              {completedMentorSessionsCount}
-            </div>
-          </div>
-          <div className="rounded-xl bg-[var(--ss-bg-surface-2)] border border-[var(--ss-border-subtle)] p-3.5">
-            <div className="text-xs text-[var(--ss-ink-secondary)]">Credits Earned</div>
-            <div className="text-2xl font-extrabold tabular-nums mt-0.5 text-[var(--ss-success)]">
-              +{creditsEarned}
-            </div>
-          </div>
-        </div>
+        <button
+          type="button"
+          onClick={focusCreateOffer}
+          className="ss-cta-glow inline-flex items-center justify-center gap-2 rounded-xl px-5 py-2.5 text-sm font-bold transition cursor-pointer shrink-0"
+        >
+          <Plus className="w-4 h-4" />
+          <span>Create Offer</span>
+        </button>
       </div>
 
       {/* Incoming Bookings (Sorted Chronologically) */}
-      <div className="ss-glass-elevated rounded-2xl p-5 sm:p-6 space-y-4">
+      <div
+        data-testid="mentor-incoming-section"
+        className="ss-glass-elevated rounded-2xl p-5 sm:p-6 space-y-4"
+      >
         <div className="flex items-center justify-between">
           <h2 className="text-lg font-bold flex items-center gap-2 text-[var(--ss-ink-primary)]">
             <CalendarCheck className="w-5 h-5 text-[var(--ss-brand-primary)]" />
@@ -300,77 +277,6 @@ export function MentorDesk({
             })}
           </div>
         )}
-      </div>
-
-      {/* Demo Workspace Mentor Leaderboard */}
-      <div
-        data-testid="mentor-leaderboard"
-        className="ss-glass-elevated rounded-2xl p-5 sm:p-6 space-y-4"
-      >
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
-            <Award className="w-5 h-5 text-[var(--ss-credit-gold)]" />
-            <h2 className="text-lg font-bold text-[var(--ss-ink-primary)]">Demo Workspace Mentor Leaderboard</h2>
-          </div>
-          <span className="text-xs text-[var(--ss-ink-secondary)]">
-            Ranked by completed sessions, earned credits &amp; peer rating
-          </span>
-        </div>
-
-        <div className="overflow-x-auto">
-          <table className="w-full text-left border-collapse text-sm">
-            <thead>
-              <tr className="border-b border-[var(--ss-border-subtle)] text-xs uppercase tracking-wider text-[var(--ss-ink-secondary)]">
-                <th className="py-2.5 pr-3">Rank</th>
-                <th className="py-2.5 px-3">Mentor</th>
-                <th className="py-2.5 px-3 text-right">Completed</th>
-                <th className="py-2.5 px-3 text-right">Earned</th>
-                <th className="py-2.5 pl-3 text-right">Avg Rating</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-[var(--ss-border-subtle)]">
-              {leaderboard.map((row) => {
-                const isCurrent = row.memberId === activeMember.id;
-                return (
-                  <tr
-                    key={row.memberId}
-                    data-testid={`leaderboard-row-${row.memberId}`}
-                    className={isCurrent ? 'bg-[var(--ss-bg-accent-soft)]' : 'hover:bg-[var(--ss-bg-surface-2)]/60'}
-                  >
-                    <td className="py-2.5 pr-3 font-mono font-bold tabular-nums text-[var(--ss-ink-primary)]">#{row.rank}</td>
-                    <td className="py-2.5 px-3">
-                      <div className="font-semibold text-[var(--ss-ink-primary)]">
-                        {row.name}
-                        {isCurrent && (
-                          <span className="ml-2 text-[10px] font-bold uppercase px-2 py-0.5 rounded-full bg-[var(--ss-bg-accent-soft)] border border-[var(--ss-border-strong)] text-[var(--ss-brand-primary)]">
-                            You
-                          </span>
-                        )}
-                      </div>
-                      <div className="text-xs text-[var(--ss-ink-secondary)]">{row.headline}</div>
-                    </td>
-                    <td className="py-2.5 px-3 text-right font-bold tabular-nums text-[var(--ss-ink-primary)]">
-                      {row.completedSessions}
-                    </td>
-                    <td className="py-2.5 px-3 text-right font-bold tabular-nums text-[var(--ss-success)]">
-                      +{row.earnedCredits} cr
-                    </td>
-                    <td className="py-2.5 pl-3 text-right tabular-nums">
-                      {row.averageRating !== null ? (
-                        <span className="inline-flex items-center justify-end gap-1 font-semibold text-[var(--ss-credit-gold-ink)]">
-                          <Star className="w-3.5 h-3.5 fill-[var(--ss-credit-gold)] text-[var(--ss-credit-gold)]" />
-                          {row.averageRating} ({row.ratingCount})
-                        </span>
-                      ) : (
-                        <span className="text-xs text-[var(--ss-ink-muted)]">New</span>
-                      )}
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
@@ -717,6 +623,85 @@ export function MentorDesk({
               );
             })
           )}
+        </div>
+      </div>
+
+      {/* Secondary Section: Demo Workspace Mentor Leaderboard */}
+      <div
+        data-testid="mentor-leaderboard"
+        className="rounded-2xl ss-glass p-5 sm:p-6 space-y-4"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <Award className="w-4 h-4 text-[var(--ss-credit-gold)]" />
+            <h2 className="text-base font-bold text-[var(--ss-ink-primary)]">
+              Demo Workspace Mentor Leaderboard
+            </h2>
+          </div>
+          <span className="text-xs text-[var(--ss-ink-secondary)]">
+            Ranked by completed sessions, earned credits &amp; peer rating
+          </span>
+        </div>
+
+        <div className="overflow-x-auto">
+          <table className="w-full text-left border-collapse text-sm">
+            <thead>
+              <tr className="border-b border-[var(--ss-border-subtle)] text-xs uppercase tracking-wider text-[var(--ss-ink-secondary)]">
+                <th className="py-2.5 pr-3">Rank</th>
+                <th className="py-2.5 px-3">Mentor</th>
+                <th className="py-2.5 px-3 text-right">Completed</th>
+                <th className="py-2.5 px-3 text-right">Earned</th>
+                <th className="py-2.5 pl-3 text-right">Avg Rating</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-[var(--ss-border-subtle)]">
+              {leaderboard.map((row) => {
+                const isCurrent = row.memberId === activeMember.id;
+                return (
+                  <tr
+                    key={row.memberId}
+                    data-testid={`leaderboard-row-${row.memberId}`}
+                    className={
+                      isCurrent
+                        ? 'bg-[var(--ss-bg-accent-soft)]'
+                        : 'hover:bg-[var(--ss-bg-surface-2)]/60'
+                    }
+                  >
+                    <td className="py-2.5 pr-3 font-mono font-bold tabular-nums text-[var(--ss-ink-primary)]">
+                      #{row.rank}
+                    </td>
+                    <td className="py-2.5 px-3">
+                      <div className="font-semibold text-[var(--ss-ink-primary)]">
+                        {row.name}
+                        {isCurrent && (
+                          <span className="ml-2 text-[10px] font-bold uppercase px-2 py-0.5 rounded-full bg-[var(--ss-bg-accent-soft)] border border-[var(--ss-border-strong)] text-[var(--ss-brand-primary)]">
+                            You
+                          </span>
+                        )}
+                      </div>
+                      <div className="text-xs text-[var(--ss-ink-secondary)]">{row.headline}</div>
+                    </td>
+                    <td className="py-2.5 px-3 text-right font-bold tabular-nums text-[var(--ss-ink-primary)]">
+                      {row.completedSessions}
+                    </td>
+                    <td className="py-2.5 px-3 text-right font-bold tabular-nums text-[var(--ss-success)]">
+                      +{row.earnedCredits} cr
+                    </td>
+                    <td className="py-2.5 pl-3 text-right tabular-nums">
+                      {row.averageRating !== null ? (
+                        <span className="inline-flex items-center justify-end gap-1 font-semibold text-[var(--ss-credit-gold-ink)]">
+                          <Star className="w-3.5 h-3.5 fill-[var(--ss-credit-gold)] text-[var(--ss-credit-gold)]" />
+                          {row.averageRating} ({row.ratingCount})
+                        </span>
+                      ) : (
+                        <span className="text-xs text-[var(--ss-ink-muted)]">New</span>
+                      )}
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
         </div>
       </div>
     </section>

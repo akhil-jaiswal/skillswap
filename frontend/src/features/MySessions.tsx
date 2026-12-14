@@ -1,7 +1,6 @@
 import { AnimatePresence, motion } from 'framer-motion';
 import {
   AlertTriangle,
-  BookOpenCheck,
   Calendar,
   CalendarDays,
   CheckCircle2,
@@ -143,18 +142,18 @@ export function MySessions({
 
   return (
     <section aria-labelledby="sessions-heading" className="space-y-6">
-      <div className="ss-glass-elevated rounded-2xl p-5 sm:p-6 flex flex-col lg:flex-row lg:items-end lg:justify-between gap-4">
-        <div className="space-y-1.5">
-          <div className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[var(--ss-brand-primary)] bg-[var(--ss-bg-accent-soft)] border border-[var(--ss-border-strong)] px-3 py-1 rounded-full">
-            <BookOpenCheck className="w-3.5 h-3.5" />
-            <span>Session Command Center</span>
-          </div>
-          <h1 id="sessions-heading" className="text-2xl sm:text-3xl font-extrabold tracking-tight text-[var(--ss-ink-primary)]">
+      <div className="flex flex-col lg:flex-row lg:items-end lg:justify-between gap-4">
+        <div className="space-y-1">
+          <h1
+            id="sessions-heading"
+            data-testid="sessions-heading"
+            className="text-2xl sm:text-3xl font-extrabold tracking-tight text-[var(--ss-ink-primary)]"
+          >
             Your learning journey.
           </h1>
           <p className="text-sm text-[var(--ss-ink-secondary)]">
-            Viewing commitments for <strong className="text-[var(--ss-ink-primary)]">{activeMember.name}</strong>.
-            Manage live cancellations with 2-hour refund intelligence, track calendar slots, and rate completed mentors.
+            Manage booked sessions for <strong className="text-[var(--ss-ink-primary)]">{activeMember.name}</strong>,
+            refunds under the 2-hour policy, and mentor ratings.
           </p>
         </div>
 
@@ -236,7 +235,7 @@ export function MySessions({
           <p className="text-sm text-[var(--ss-ink-secondary)]">{emptyMessage}</p>
         </div>
       ) : (
-        <div className="relative space-y-4 sm:pl-7">
+        <div data-testid="sessions-list-container" className="relative space-y-4 sm:pl-7">
           <div
             aria-hidden="true"
             className="hidden sm:block absolute left-2.5 top-4 bottom-4 w-px bg-gradient-to-b from-[var(--ss-accent-cyan)]/55 via-[var(--ss-accent-teal)]/35 to-[var(--ss-border-subtle)]"
@@ -309,7 +308,10 @@ export function MySessions({
 
                       {/* Refund Intelligence Inline Summary */}
                       {booking.status === 'BOOKED' && isLearner && (
-                        <div className="rounded-xl bg-[var(--ss-bg-surface-2)] border border-[var(--ss-border-subtle)] p-3 space-y-2 text-xs">
+                        <div
+                          data-testid="sessions-refund-info"
+                          className="rounded-xl bg-[var(--ss-bg-surface-2)] border border-[var(--ss-border-subtle)] p-3 space-y-2 text-xs"
+                        >
                           <div className="flex flex-wrap items-center justify-between gap-2">
                             <span className="inline-flex items-center gap-1.5 font-bold text-[var(--ss-brand-primary)]">
                               <Timer className="w-3.5 h-3.5" />

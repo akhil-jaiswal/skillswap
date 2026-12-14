@@ -1,3 +1,4 @@
+import { motion } from 'framer-motion';
 import {
   AlertTriangle,
   ArrowDownLeft,
@@ -9,10 +10,10 @@ import {
   Download,
   Lock,
   RotateCcw,
-  ShieldCheck,
-  Wallet
+  ShieldCheck
 } from 'lucide-react';
 import { useMemo, useState } from 'react';
+import { AnimatedNumber, useMotionPreferences } from '../components/MotionPrimitives.tsx';
 import type { LedgerEntryType, Member, WorkspaceState } from '../types/skillswap.ts';
 import { buildMemberLedgerCsv, downloadCsvFile } from './csvExport.ts';
 import { formatTimestamp } from './formatters.ts';
@@ -54,6 +55,7 @@ const ENTRY_CONFIG: Record<
 export function CreditWallet({ workspace, activeMember }: CreditWalletProps) {
   const [ledgerFilter, setLedgerFilter] = useState<LedgerFilter>('ALL');
   const [explainIntegrity, setExplainIntegrity] = useState(false);
+  const { reducedMotion } = useMotionPreferences();
 
   const memberEntries = useMemo(
     () => workspace.ledgerEntries.filter((entry) => entry.memberId === activeMember.id),
@@ -117,36 +119,36 @@ export function CreditWallet({ workspace, activeMember }: CreditWalletProps) {
 
   return (
     <section aria-labelledby="wallet-heading" className="space-y-6">
-      {/* Page Header */}
-      <div className="space-y-1">
-        <div className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[var(--ss-accent-cyan)] bg-[var(--ss-bg-accent-soft)] px-3 py-1 rounded-full">
-          <Wallet className="w-3.5 h-3.5" />
-          <span>Credit Wallet</span>
-        </div>
-        <h1 id="wallet-heading" className="text-2xl sm:text-3xl font-extrabold tracking-tight">
-          Time-Credit Wallet &amp; Ledger
+      {/* Compact Page Header */}
+      <div>
+        <h1
+          id="wallet-heading"
+          data-testid="wallet-heading"
+          className="text-2xl sm:text-3xl font-extrabold tracking-tight text-[var(--ss-ink-primary)]"
+        >
+          Time-Credit Wallet
         </h1>
         <p className="text-sm text-[var(--ss-ink-secondary)]">
-          Every member starts with {workspace.initialCreditsPerMember} time credits. Balances are
-          computed directly from persisted PostgreSQL ledger entries.
+          Balances always equal {workspace.initialCreditsPerMember} starting credits plus persisted
+          ledger entries.
         </p>
       </div>
 
-      {/* Signature Fintech Balance Card + Held Card + 3 Metrics */}
+      {/* Signature Wallet Card + CreditGuard Side-by-Side on Large Displays */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
         <div
-          className="lg:col-span-5 rounded-2xl text-white p-6 shadow-[var(--ss-shadow-card)] border border-[var(--ss-border-strong)] flex flex-col justify-between gap-6 relative overflow-hidden"
+          data-testid="wallet-balance-card"
+          className="lg:col-span-5 rounded-2xl text-white p-6 border border-[var(--ss-border-strong)] shadow-[var(--ss-shadow-card)] flex flex-col justify-between gap-5"
           style={{ background: 'var(--ss-wallet-card-bg)' }}
         >
           <div className="flex items-start justify-between gap-3">
             <div className="space-y-0.5">
-              <div className="text-xs font-semibold uppercase tracking-wider text-[#4DE2E6]">
+              <div className="text-[11px] font-bold uppercase tracking-wider text-[#55E5DF]">
                 Time-Credit Account
               </div>
               <div className="text-lg font-bold font-display">{activeMember.name}</div>
-              <div className="text-xs text-[#A8C0D6]">{activeMember.headline}</div>
             </div>
-            <span className="inline-flex items-center gap-1 rounded-full bg-white/10 border border-white/15 px-3 py-1 text-xs font-semibold text-[#4DE2E6] whitespace-nowrap shrink-0">
+            <span className="inline-flex items-center gap-1 rounded-full bg-white/10 border border-white/15 px-3 py-1 text-xs font-semibold text-[#55E5DF] whitespace-nowrap shrink-0">
               <Coins className="w-3.5 h-3.5 text-[#F2C66D]" />
               Time Credits
             </span>
@@ -159,11 +161,11 @@ export function CreditWallet({ workspace, activeMember }: CreditWalletProps) {
                 data-testid="wallet-available-balance"
                 className="text-4xl font-extrabold tabular-nums font-display tracking-tight text-white"
               >
-                {activeMember.availableCredits}
+                <AnimatedNumber value={activeMember.availableCredits} />
               </div>
             </div>
 
-            <div className="rounded-xl bg-[#071321]/45 border border-[#4DE2E6]/25 px-4 py-2.5 text-right">
+            <div className="rounded-xl bg-[#080F1D]/55 border border-[#55E5DF]/25 px-4 py-2 text-right">
               <div className="text-[11px] text-[#A8C0D6] flex items-center justify-end gap-1">
                 <Lock className="w-3 h-3 text-[#F2C66D]" />
                 <span>Held Credits</span>
@@ -172,213 +174,166 @@ export function CreditWallet({ workspace, activeMember }: CreditWalletProps) {
                 data-testid="wallet-held-balance"
                 className="text-xl font-extrabold tabular-nums text-[#F2C66D]"
               >
-                {activeMember.escrowCredits}
+                <AnimatedNumber value={activeMember.escrowCredits} />
               </div>
             </div>
           </div>
-        </div>
 
-        <div className="lg:col-span-7 grid grid-cols-1 sm:grid-cols-3 gap-4">
-          <div className="rounded-2xl ss-glass-elevated border border-[var(--ss-border-subtle)] p-5 shadow-[var(--ss-shadow-card)] flex flex-col justify-between">
-            <div className="flex items-center justify-between text-xs font-semibold text-[var(--ss-ink-secondary)]">
-              <span>Credits Earned</span>
-              <span className="p-2 rounded-lg bg-[var(--ss-success-bg)] text-[var(--ss-success)]">
-                <ArrowDownLeft className="w-4 h-4" />
-              </span>
-            </div>
+          {/* Compact Credit Breakdown Sub-Row */}
+          <div className="grid grid-cols-3 gap-2 pt-3 border-t border-white/10 text-xs tabular-nums">
             <div>
-              <div
-                data-testid="wallet-metric-earned"
-                className="text-3xl font-extrabold tabular-nums text-[var(--ss-success)]"
-              >
+              <div className="text-[#A8C0D6]">Earned</div>
+              <div data-testid="wallet-metric-earned" className="font-bold text-[#4CE07B]">
                 +{creditsEarned}
               </div>
-              <p className="text-xs text-[var(--ss-ink-secondary)] mt-1">
-                Released from completed mentoring
-              </p>
-            </div>
-          </div>
-
-          <div className="rounded-2xl ss-glass-elevated border border-[var(--ss-border-subtle)] p-5 shadow-[var(--ss-shadow-card)] flex flex-col justify-between">
-            <div className="flex items-center justify-between text-xs font-semibold text-[var(--ss-ink-secondary)]">
-              <span>Credits Spent</span>
-              <span className="p-2 rounded-lg bg-[var(--ss-warning-bg)] text-[var(--ss-warning)]">
-                <ArrowUpRight className="w-4 h-4" />
-              </span>
             </div>
             <div>
-              <div
-                data-testid="wallet-metric-spent"
-                className="text-3xl font-extrabold tabular-nums text-[var(--ss-ink-primary)]"
-              >
+              <div className="text-[#A8C0D6]">Spent</div>
+              <div data-testid="wallet-metric-spent" className="font-bold text-white">
                 {creditsSpent}
               </div>
-              <p className="text-xs text-[var(--ss-ink-secondary)] mt-1">
-                Committed to peer sessions
-              </p>
-            </div>
-          </div>
-
-          <div className="rounded-2xl ss-glass-elevated border border-[var(--ss-border-subtle)] p-5 shadow-[var(--ss-shadow-card)] flex flex-col justify-between">
-            <div className="flex items-center justify-between text-xs font-semibold text-[var(--ss-ink-secondary)]">
-              <span>Credits Refunded</span>
-              <span className="p-2 rounded-lg bg-[var(--ss-pending-bg)] text-[var(--ss-pending)]">
-                <RotateCcw className="w-4 h-4" />
-              </span>
             </div>
             <div>
-              <div
-                data-testid="wallet-metric-refunded"
-                className="text-3xl font-extrabold tabular-nums text-[var(--ss-pending)]"
-              >
+              <div className="text-[#A8C0D6]">Refunded</div>
+              <div data-testid="wallet-metric-refunded" className="font-bold text-[#7DD3FC]">
                 {creditsRefunded}
               </div>
-              <p className="text-xs text-[var(--ss-ink-secondary)] mt-1">
-                Returned from cancellations
-              </p>
             </div>
           </div>
         </div>
-      </div>
 
-      {/* CreditGuard: Interactive Segmented Reconciliation Panel */}
-      <div
-        data-testid="creditguard-panel"
-        className="rounded-2xl ss-glass-elevated border border-[var(--ss-border-strong)] p-5 sm:p-6 shadow-[var(--ss-shadow-card)] space-y-4"
-      >
-        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-          <div className="flex items-center gap-2.5">
-            <span className="p-2 rounded-xl bg-[var(--ss-bg-accent-soft)] text-[var(--ss-accent-cyan)]">
-              <ShieldCheck className="w-5 h-5" />
-            </span>
-            <div>
-              <h2 className="text-base font-bold">CreditGuard · Integrity &amp; Conservation</h2>
-              <p className="text-xs text-[var(--ss-ink-secondary)] tabular-nums">
-                Accounting Difference: {accountingDifference === 0 ? '0' : accountingDifference} ·
-                Issued {workspaceIssuedTotal} = Wallets {workspaceWalletTotal} + Held{' '}
-                {workspaceHeldTotal} + Reserve {workspace.cancellationReserve}
-              </p>
+        {/* CreditGuard: Animated Segmented Distribution */}
+        <div
+          data-testid="creditguard-panel"
+          className="lg:col-span-7 rounded-2xl ss-glass-elevated p-5 sm:p-6 flex flex-col justify-between gap-4"
+        >
+          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+            <div className="flex items-center gap-2.5">
+              <span className="p-2 rounded-xl bg-[var(--ss-bg-accent-soft)] text-[var(--ss-accent-cyan)]">
+                <ShieldCheck className="w-5 h-5" />
+              </span>
+              <div>
+                <h2 className="text-base font-bold text-[var(--ss-ink-primary)]">
+                  CreditGuard · Conservation
+                </h2>
+                <p className="text-xs text-[var(--ss-ink-secondary)] tabular-nums">
+                  Difference: {accountingDifference === 0 ? '0' : accountingDifference} · Issued{' '}
+                  {workspaceIssuedTotal} = Wallets {workspaceWalletTotal} + Held{' '}
+                  {workspaceHeldTotal} + Reserve {workspace.cancellationReserve}
+                </p>
+              </div>
             </div>
-          </div>
 
-          <div className="flex items-center gap-2 shrink-0">
-            {isReconciled ? (
-              <span
-                data-testid="wallet-integrity-status"
-                className="inline-flex items-center gap-1.5 rounded-full bg-[var(--ss-success-bg)] border border-[var(--ss-success-border)] text-[var(--ss-success)] px-3 py-1 text-xs font-bold"
-              >
-                <CheckCircle2 className="w-3.5 h-3.5" />
-                All credits accounted for.
-              </span>
-            ) : (
-              <span
-                data-testid="wallet-integrity-status"
-                className="inline-flex items-center gap-1.5 rounded-full bg-[var(--ss-danger-bg)] border border-[var(--ss-danger-border)] text-[var(--ss-danger)] px-3 py-1 text-xs font-bold"
-              >
-                <AlertTriangle className="w-3.5 h-3.5" />
-                Accounting discrepancy ({accountingDifference > 0 ? '+' : ''}
-                {accountingDifference})
-              </span>
-            )}
-
-            <button
-              type="button"
-              onClick={() => setExplainIntegrity((prev) => !prev)}
-              aria-expanded={explainIntegrity}
-              className="inline-flex items-center gap-1 rounded-xl border border-[var(--ss-border-subtle)] bg-[var(--ss-bg-muted)] px-2.5 py-1 text-xs font-semibold text-[var(--ss-ink-primary)] cursor-pointer"
-            >
-              <span>Formula</span>
-              {explainIntegrity ? (
-                <ChevronUp className="w-3.5 h-3.5" />
+            <div className="flex items-center gap-2 shrink-0">
+              {isReconciled ? (
+                <span
+                  data-testid="wallet-integrity-status"
+                  className="inline-flex items-center gap-1.5 rounded-full bg-[var(--ss-success-bg)] border border-[var(--ss-success-border)] text-[var(--ss-success)] px-3 py-1 text-xs font-bold"
+                >
+                  <CheckCircle2 className="w-3.5 h-3.5" />
+                  All credits accounted for.
+                </span>
               ) : (
-                <ChevronDown className="w-3.5 h-3.5" />
+                <span
+                  data-testid="wallet-integrity-status"
+                  className="inline-flex items-center gap-1.5 rounded-full bg-[var(--ss-danger-bg)] border border-[var(--ss-danger-border)] text-[var(--ss-danger)] px-3 py-1 text-xs font-bold"
+                >
+                  <AlertTriangle className="w-3.5 h-3.5" />
+                  Discrepancy ({accountingDifference > 0 ? '+' : ''}
+                  {accountingDifference})
+                </span>
               )}
-            </button>
-          </div>
-        </div>
 
-        {explainIntegrity && (
-          <div className="rounded-xl bg-[var(--ss-bg-muted)] border border-[var(--ss-border-subtle)] p-3.5 text-xs text-[var(--ss-ink-secondary)] leading-relaxed">
-            SkillSwap maintains strict double-entry credit conservation inside every PostgreSQL
-            transaction: <code>Issued Credits (members × 10)</code> must always equal{' '}
-            <code>Member Wallet Balances + Held Booking Escrow + Cancellation Reserve</code>. Late
-            cancellations route non-refundable fractions to the reserve so zero credits are ever
-            created or destroyed.
+              <button
+                type="button"
+                onClick={() => setExplainIntegrity((prev) => !prev)}
+                aria-expanded={explainIntegrity}
+                className="inline-flex items-center gap-1 rounded-xl border border-[var(--ss-border-subtle)] bg-[var(--ss-bg-surface-2)] px-2.5 py-1 text-xs font-semibold text-[var(--ss-ink-primary)] cursor-pointer"
+              >
+                <span>Formula</span>
+                {explainIntegrity ? (
+                  <ChevronUp className="w-3.5 h-3.5" />
+                ) : (
+                  <ChevronDown className="w-3.5 h-3.5" />
+                )}
+              </button>
+            </div>
           </div>
-        )}
 
-        {/* Accessible Segmented Distribution Bar */}
-        <div className="space-y-2">
-          <div
-            role="img"
-            aria-label={`Credit distribution out of ${workspaceIssuedTotal} issued: ${workspaceWalletTotal} available in wallets, ${workspaceHeldTotal} held in escrow, ${workspace.cancellationReserve} in cancellation reserve`}
-            data-testid="creditguard-bar"
-            className="w-full h-4 rounded-full bg-[var(--ss-bg-muted)] overflow-hidden flex border border-[var(--ss-border-subtle)]"
-          >
+          {explainIntegrity && (
+            <div className="rounded-xl bg-[var(--ss-bg-surface-2)] border border-[var(--ss-border-subtle)] p-3 text-xs text-[var(--ss-ink-secondary)] leading-relaxed">
+              Total workspace credits stay conserved across every mutation:{' '}
+              <code>Issued (members × 10) = Wallets + Held Escrow + Cancellation Reserve</code>.
+              Late cancellations route non-refundable amounts into Reserve cleanly.
+            </div>
+          )}
+
+          {/* Animated Segmented Distribution Bar */}
+          <div className="space-y-2">
             <div
-              className="h-full bg-[#00C2A8] transition-all duration-200"
-              style={{ width: `${Math.max(0, Math.min(100, walletPct))}%` }}
-              title={`Member Wallets: ${workspaceWalletTotal}`}
-            />
-            <div
-              className="h-full bg-[#F2C66D] transition-all duration-200"
-              style={{ width: `${Math.max(0, Math.min(100, heldPct))}%` }}
-              title={`Held Booking Credits: ${workspaceHeldTotal}`}
-            />
-            <div
-              className="h-full bg-[#7C6CFF] transition-all duration-200"
-              style={{ width: `${Math.max(0, Math.min(100, reservePct))}%` }}
-              title={`Cancellation Reserve: ${workspace.cancellationReserve}`}
-            />
-          </div>
-
-          <div className="flex flex-wrap items-center gap-4 text-xs text-[var(--ss-ink-secondary)]">
-            <span className="inline-flex items-center gap-1.5">
-              <span className="w-2.5 h-2.5 rounded-full bg-[#00C2A8]" />
-              Wallets ({workspaceWalletTotal})
-            </span>
-            <span className="inline-flex items-center gap-1.5">
-              <span className="w-2.5 h-2.5 rounded-full bg-[#F2C66D]" />
-              Held ({workspaceHeldTotal})
-            </span>
-            <span className="inline-flex items-center gap-1.5">
-              <span className="w-2.5 h-2.5 rounded-full bg-[#7C6CFF]" />
-              Reserve ({workspace.cancellationReserve})
-            </span>
-          </div>
-        </div>
-
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 text-sm">
-          <div className="rounded-xl bg-[var(--ss-bg-canvas)] border border-[var(--ss-border-subtle)] p-3.5">
-            <div className="text-xs text-[var(--ss-ink-secondary)]">Issued Credits</div>
-            <div className="text-xl font-extrabold tabular-nums mt-0.5">{workspaceIssuedTotal}</div>
-            <div className="text-[11px] text-[var(--ss-ink-muted)]">
-              {workspace.members.length} members × {workspace.initialCreditsPerMember}
+              role="img"
+              aria-label={`Credit distribution out of ${workspaceIssuedTotal} issued: ${workspaceWalletTotal} available in wallets, ${workspaceHeldTotal} held in escrow, ${workspace.cancellationReserve} in cancellation reserve`}
+              data-testid="creditguard-bar"
+              className="w-full h-4 rounded-full bg-[var(--ss-bg-surface-2)] overflow-hidden flex border border-[var(--ss-border-subtle)]"
+            >
+              <motion.div
+                className="h-full bg-[#2DD4BF]"
+                initial={false}
+                animate={{ width: `${Math.max(0, Math.min(100, walletPct))}%` }}
+                transition={{ duration: reducedMotion ? 0 : 0.3, ease: 'easeOut' }}
+                title={`Member Wallets: ${workspaceWalletTotal}`}
+              />
+              <motion.div
+                className="h-full bg-[#F2C66D]"
+                initial={false}
+                animate={{ width: `${Math.max(0, Math.min(100, heldPct))}%` }}
+                transition={{ duration: reducedMotion ? 0 : 0.3, ease: 'easeOut' }}
+                title={`Held Booking Credits: ${workspaceHeldTotal}`}
+              />
+              <motion.div
+                className="h-full bg-[#818CF8]"
+                initial={false}
+                animate={{ width: `${Math.max(0, Math.min(100, reservePct))}%` }}
+                transition={{ duration: reducedMotion ? 0 : 0.3, ease: 'easeOut' }}
+                title={`Cancellation Reserve: ${workspace.cancellationReserve}`}
+              />
             </div>
-          </div>
 
-          <div className="rounded-xl bg-[var(--ss-bg-canvas)] border border-[var(--ss-border-subtle)] p-3.5">
-            <div className="text-xs text-[var(--ss-ink-secondary)]">Member Wallets</div>
-            <div className="text-xl font-extrabold tabular-nums mt-0.5 text-[var(--ss-accent-cyan)]">
-              {workspaceWalletTotal}
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-xs tabular-nums">
+              <div className="rounded-xl bg-[var(--ss-bg-surface-2)] border border-[var(--ss-border-subtle)] p-2.5">
+                <div className="text-[var(--ss-ink-muted)]">Issued</div>
+                <div className="text-base font-extrabold text-[var(--ss-ink-primary)]">
+                  {workspaceIssuedTotal}
+                </div>
+              </div>
+              <div className="rounded-xl bg-[var(--ss-bg-surface-2)] border border-[var(--ss-border-subtle)] p-2.5">
+                <div className="flex items-center gap-1 text-[var(--ss-ink-muted)]">
+                  <span className="w-2 h-2 rounded-full bg-[#2DD4BF]" />
+                  <span>Wallets</span>
+                </div>
+                <div className="text-base font-extrabold text-[var(--ss-accent-cyan)]">
+                  {workspaceWalletTotal}
+                </div>
+              </div>
+              <div className="rounded-xl bg-[var(--ss-bg-surface-2)] border border-[var(--ss-border-subtle)] p-2.5">
+                <div className="flex items-center gap-1 text-[var(--ss-ink-muted)]">
+                  <span className="w-2 h-2 rounded-full bg-[#F2C66D]" />
+                  <span>Held</span>
+                </div>
+                <div className="text-base font-extrabold text-[var(--ss-credit-gold-ink)]">
+                  {workspaceHeldTotal}
+                </div>
+              </div>
+              <div className="rounded-xl bg-[var(--ss-bg-surface-2)] border border-[var(--ss-border-subtle)] p-2.5">
+                <div className="flex items-center gap-1 text-[var(--ss-ink-muted)]">
+                  <span className="w-2 h-2 rounded-full bg-[#818CF8]" />
+                  <span>Reserve</span>
+                </div>
+                <div className="text-base font-extrabold text-[var(--ss-accent-violet)]">
+                  {workspace.cancellationReserve}
+                </div>
+              </div>
             </div>
-            <div className="text-[11px] text-[var(--ss-ink-muted)]">Spendable across peers</div>
-          </div>
-
-          <div className="rounded-xl bg-[var(--ss-bg-canvas)] border border-[var(--ss-border-subtle)] p-3.5">
-            <div className="text-xs text-[var(--ss-ink-secondary)]">Held Booking Credits</div>
-            <div className="text-xl font-extrabold tabular-nums mt-0.5 text-[var(--ss-credit-gold-ink)]">
-              {workspaceHeldTotal}
-            </div>
-            <div className="text-[11px] text-[var(--ss-ink-muted)]">Escrowed in BOOKED</div>
-          </div>
-
-          <div className="rounded-xl bg-[var(--ss-bg-canvas)] border border-[var(--ss-border-subtle)] p-3.5">
-            <div className="text-xs text-[var(--ss-ink-secondary)]">Cancellation Reserve</div>
-            <div className="text-xl font-extrabold tabular-nums mt-0.5 text-[var(--ss-accent-violet)]">
-              {workspace.cancellationReserve}
-            </div>
-            <div className="text-[11px] text-[var(--ss-ink-muted)]">Late cancellation retain</div>
           </div>
         </div>
       </div>

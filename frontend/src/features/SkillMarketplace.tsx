@@ -1,9 +1,10 @@
-import { motion } from 'framer-motion';
+import { AnimatePresence, motion } from 'framer-motion';
 import {
   Calendar,
+  ChevronDown,
+  ChevronUp,
   Clock,
   Coins,
-  Compass,
   FilterX,
   Search,
   Star,
@@ -11,6 +12,7 @@ import {
 } from 'lucide-react';
 import { useMemo, useRef, useState } from 'react';
 import { CategoryArtwork } from '../components/CategoryArtwork.tsx';
+import { InteractiveCard, StaggerRevealItem, useMotionPreferences } from '../components/MotionPrimitives.tsx';
 import type { Member, Offer, SkillLevel, WorkspaceState } from '../types/skillswap.ts';
 import { formatSlotWindow, getOfferRatingSummary, getOpenFutureSlots } from './formatters.ts';
 import { computeSkillMatchRecommendations } from './skillMatch.ts';
@@ -48,8 +50,10 @@ export function SkillMarketplace({
   const [selectedLevel, setSelectedLevel] = useState<'All' | SkillLevel>('All');
   const [sortBy, setSortBy] = useState<SortOption>('featured');
   const [onlyOpenSlots, setOnlyOpenSlots] = useState(false);
+  const [showRecommendations, setShowRecommendations] = useState(true);
 
   const searchInputRef = useRef<HTMLInputElement | null>(null);
+  const { reducedMotion } = useMotionPreferences();
 
   const activeOffers = useMemo(
     () => workspace.offers.filter((offer) => offer.status === 'ACTIVE'),
@@ -60,14 +64,6 @@ export function SkillMarketplace({
     const unique = new Set(activeOffers.map((offer) => offer.category));
     return ['All', ...Array.from(unique)];
   }, [activeOffers]);
-
-  const activeBookingsCount = useMemo(
-    () =>
-      workspace.bookings.filter(
-        (booking) => booking.learnerId === activeMember.id && booking.status === 'BOOKED'
-      ).length,
-    [activeMember.id, workspace.bookings]
-  );
 
   const skillMatch = useMemo(
     () => computeSkillMatchRecommendations(workspace, activeMember),
@@ -144,143 +140,132 @@ export function SkillMarketplace({
 
   return (
     <section aria-labelledby="marketplace-heading" className="space-y-5">
-      {/* Marketplace Header */}
-      <div className="rounded-2xl ss-glass-elevated border border-[var(--ss-border-subtle)] p-5 shadow-[var(--ss-shadow-card)] flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
-        <div className="space-y-1.5">
-          <div className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[var(--ss-accent-cyan)] bg-[var(--ss-bg-accent-soft)] px-3 py-1 rounded-full">
-            <Compass className="w-3.5 h-3.5" />
-            <span>Skill Marketplace</span>
-          </div>
+      {/* Compact Header */}
+      <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-2">
+        <div>
           <h1
             id="marketplace-heading"
+            data-testid="marketplace-heading"
             className="text-2xl sm:text-3xl font-extrabold tracking-tight text-[var(--ss-ink-primary)]"
           >
-            Discover peer-led mentoring sessions
+            Skill Marketplace
           </h1>
           <p className="text-sm text-[var(--ss-ink-secondary)]">
-            Acting as <strong className="text-[var(--ss-ink-primary)]">{activeMember.name}</strong>{' '}
-            · Book open slots with escrowed time credits.
+            Browse peer sessions priced 1–5 credits and reserve an open slot.
           </p>
         </div>
-
-        <div className="grid grid-cols-3 gap-2.5 shrink-0">
-          <div className="rounded-xl bg-[var(--ss-bg-muted)] border border-[var(--ss-border-subtle)] px-3.5 py-2">
-            <div className="text-[11px] font-semibold text-[var(--ss-ink-secondary)]">
-              Available Credits
-            </div>
-            <div
-              data-testid="marketplace-stat-credits"
-              className="text-xl font-extrabold tabular-nums text-[var(--ss-accent-cyan)]"
-            >
-              {activeMember.availableCredits}
-            </div>
-          </div>
-
-          <div className="rounded-xl bg-[var(--ss-bg-muted)] border border-[var(--ss-border-subtle)] px-3.5 py-2">
-            <div className="text-[11px] font-semibold text-[var(--ss-ink-secondary)]">
-              Active Bookings
-            </div>
-            <div
-              data-testid="marketplace-stat-bookings"
-              className="text-xl font-extrabold tabular-nums text-[var(--ss-ink-primary)]"
-            >
-              {activeBookingsCount}
-              <span className="text-xs font-semibold text-[var(--ss-ink-secondary)]"> / 3</span>
-            </div>
-          </div>
-
-          <div className="rounded-xl bg-[var(--ss-bg-muted)] border border-[var(--ss-border-subtle)] px-3.5 py-2">
-            <div className="text-[11px] font-semibold text-[var(--ss-ink-secondary)]">
-              Skill Offers
-            </div>
-            <div
-              data-testid="marketplace-stat-offers"
-              className="text-xl font-extrabold tabular-nums text-[var(--ss-ink-primary)]"
-            >
-              {activeOffers.length}
-            </div>
-          </div>
-        </div>
+        <span className="text-xs font-semibold text-[var(--ss-ink-secondary)] tabular-nums">
+          <strong data-testid="marketplace-stat-offers" className="text-[var(--ss-ink-primary)]">
+            {activeOffers.length}
+          </strong>{' '}
+          active offers
+        </span>
       </div>
 
-      {/* SkillMatch Recommendations */}
+      {/* Collapsible SkillMatch Strip */}
       <section
         aria-label="SkillMatch recommendations"
         data-testid="skillmatch-section"
-        className="rounded-2xl ss-glass border border-[var(--ss-border-strong)] p-4 sm:p-5 shadow-[var(--ss-shadow-card)] space-y-3"
+        className="rounded-2xl ss-glass overflow-hidden"
       >
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
-            <Wand2 className="w-4 h-4 text-[var(--ss-accent-cyan)]" />
-            <h2 className="text-sm sm:text-base font-extrabold text-[var(--ss-ink-primary)]">
+        <button
+          type="button"
+          onClick={() => setShowRecommendations((prev) => !prev)}
+          aria-expanded={showRecommendations}
+          className="w-full px-4 py-3 flex items-center justify-between gap-2 text-left hover:bg-[var(--ss-bg-muted)]/40 transition cursor-pointer"
+        >
+          <div className="flex items-center gap-2 min-w-0">
+            <Wand2 className="w-4 h-4 text-[var(--ss-accent-cyan)] shrink-0" />
+            <span className="text-xs sm:text-sm font-bold text-[var(--ss-ink-primary)] truncate">
               SkillMatch ·{' '}
               {skillMatch.hasBookingHistory
                 ? 'Recommended for You'
                 : 'Discovery Recommendations'}
-            </h2>
+            </span>
+            {!skillMatch.reachedBookingCap && skillMatch.recommendations.length > 0 && (
+              <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-[var(--ss-bg-accent-soft)] text-[var(--ss-accent-cyan)] tabular-nums shrink-0">
+                {skillMatch.recommendations.length}
+              </span>
+            )}
           </div>
-          <span className="text-xs text-[var(--ss-ink-secondary)]">
-            Filtered by wallet ({activeMember.availableCredits} cr), ratings &amp; conflict-free
-            slots
+          <span className="text-[var(--ss-ink-secondary)] shrink-0">
+            {showRecommendations ? (
+              <ChevronUp className="w-4 h-4" />
+            ) : (
+              <ChevronDown className="w-4 h-4" />
+            )}
           </span>
-        </div>
+        </button>
 
-        {skillMatch.reachedBookingCap ? (
-          <p className="text-xs text-[var(--ss-ink-secondary)] bg-[var(--ss-bg-muted)] rounded-xl px-3.5 py-2.5 border border-[var(--ss-border-subtle)]">
-            {activeMember.name} currently has 3/3 active bookings. Complete or cancel a session to
-            unlock new recommendations.
-          </p>
-        ) : skillMatch.recommendations.length === 0 ? (
-          <p className="text-xs text-[var(--ss-ink-secondary)] bg-[var(--ss-bg-muted)] rounded-xl px-3.5 py-2.5 border border-[var(--ss-border-subtle)]">
-            No conflict-free affordable matches are currently available for {activeMember.name}.
-          </p>
-        ) : (
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-            {skillMatch.recommendations.map((rec) => (
-              <div
-                key={rec.offer.id}
-                data-testid={`skillmatch-card-${rec.offer.id}`}
-                className="rounded-xl ss-glass-elevated border border-[var(--ss-border-subtle)] hover:border-[var(--ss-border-strong)] p-3.5 flex flex-col justify-between gap-2.5 transition"
-              >
-                <div className="space-y-1">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-[var(--ss-bg-accent-soft)] text-[var(--ss-accent-cyan)]">
-                      {rec.isDiscovery ? 'Discovery Pick' : 'SkillMatch'}
-                    </span>
-                    <span className="text-xs font-bold tabular-nums text-[var(--ss-credit-gold-ink)]">
-                      {rec.offer.creditCost} cr · {rec.offer.durationMinutes}m
-                    </span>
-                  </div>
-                  <div className="text-sm font-bold text-[var(--ss-ink-primary)] truncate">
-                    {rec.offer.title}
-                  </div>
-                  <div className="text-xs text-[var(--ss-ink-secondary)] truncate">
-                    {rec.offer.mentorName} · {rec.reason}
-                  </div>
-                </div>
+        <AnimatePresence initial={false}>
+          {showRecommendations && (
+            <motion.div
+              initial={reducedMotion ? false : { opacity: 0, height: 0 }}
+              animate={{ opacity: 1, height: 'auto' }}
+              exit={reducedMotion ? { opacity: 0 } : { opacity: 0, height: 0 }}
+              transition={{ duration: 0.16 }}
+              className="border-t border-[var(--ss-border-subtle)] p-4"
+            >
+              {skillMatch.reachedBookingCap ? (
+                <p className="text-xs text-[var(--ss-ink-secondary)]">
+                  {activeMember.name} holds 3/3 active bookings. Cancel or complete one to unlock
+                  recommendations.
+                </p>
+              ) : skillMatch.recommendations.length === 0 ? (
+                <p className="text-xs text-[var(--ss-ink-secondary)]">
+                  No conflict-free affordable matches are open right now for {activeMember.name}.
+                </p>
+              ) : (
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                  {skillMatch.recommendations.map((rec) => (
+                    <div
+                      key={rec.offer.id}
+                      data-testid={`skillmatch-card-${rec.offer.id}`}
+                      className="rounded-xl bg-[var(--ss-bg-surface-2)] border border-[var(--ss-border-subtle)] hover:border-[var(--ss-border-strong)] p-3 flex flex-col justify-between gap-2 transition"
+                    >
+                      <div className="space-y-1">
+                        <div className="flex items-center justify-between gap-2 text-[11px]">
+                          <span className="font-bold text-[var(--ss-accent-cyan)]">
+                            {rec.isDiscovery ? 'Discovery Pick' : 'Matched'}
+                          </span>
+                          <span className="font-bold tabular-nums text-[var(--ss-credit-gold-ink)]">
+                            {rec.offer.creditCost} cr · {rec.offer.durationMinutes}m
+                          </span>
+                        </div>
+                        <div className="text-sm font-bold text-[var(--ss-ink-primary)] truncate">
+                          {rec.offer.title}
+                        </div>
+                        <div className="text-xs text-[var(--ss-ink-secondary)] truncate">
+                          {rec.offer.mentorName} · {rec.reason}
+                        </div>
+                      </div>
 
-                <div className="flex items-center justify-between gap-2 pt-2 border-t border-[var(--ss-border-subtle)]">
-                  <span className="text-[11px] text-[var(--ss-ink-secondary)] truncate">
-                    {formatSlotWindow(rec.recommendedSlot.startTime, rec.recommendedSlot.endTime)}
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => onSelectOfferToBook(rec.offer)}
-                    className="shrink-0 px-3 py-1.5 rounded-lg ss-cta-glow text-xs font-bold cursor-pointer"
-                  >
-                    Book
-                  </button>
+                      <div className="flex items-center justify-between gap-2 pt-2 border-t border-[var(--ss-border-subtle)]">
+                        <span className="text-[11px] text-[var(--ss-ink-muted)] truncate">
+                          {formatSlotWindow(rec.recommendedSlot.startTime, rec.recommendedSlot.endTime)}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => onSelectOfferToBook(rec.offer)}
+                          className="shrink-0 px-3 py-1 rounded-lg ss-cta-glow text-xs font-bold cursor-pointer"
+                        >
+                          Book
+                        </button>
+                      </div>
+                    </div>
+                  ))}
                 </div>
-              </div>
-            ))}
-          </div>
-        )}
+              )}
+            </motion.div>
+          )}
+        </AnimatePresence>
       </section>
 
       {/* Discovery Toolbar + Category Pills */}
       <div
         id="marketplace-discovery"
-        className="rounded-2xl ss-glass border border-[var(--ss-border-subtle)] p-4 shadow-[var(--ss-shadow-card)] space-y-3"
+        data-testid="marketplace-toolbar"
+        className="rounded-2xl ss-glass p-4 space-y-3"
       >
         <div className="flex flex-col lg:flex-row lg:items-center gap-2.5">
           <div className="relative flex-1">
@@ -409,7 +394,10 @@ export function SkillMarketplace({
           )}
         </div>
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4 sm:gap-5">
+        <div
+          data-testid="marketplace-offers-grid"
+          className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4 sm:gap-5"
+        >
           {filteredAndSortedOffers.map((offer, index) => {
             const mentor = workspace.members.find((m) => m.id === offer.mentorId);
             const openSlots = getOpenFutureSlots(workspace.slots, offer.id, nowMs);
@@ -440,121 +428,125 @@ export function SkillMarketplace({
                     };
 
             return (
-              <motion.article
-                key={offer.id}
-                data-testid={`offer-card-${offer.id}`}
-                initial={{ opacity: 0, y: 6 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.16, delay: Math.min(index, 6) * 0.02 }}
-                className="group rounded-2xl ss-glass-elevated border border-[var(--ss-border-subtle)] hover:border-[var(--ss-border-strong)] p-4 shadow-[var(--ss-shadow-card)] hover:shadow-[var(--ss-shadow-card-hover)] transition duration-150 flex flex-col justify-between gap-3.5"
-              >
-                <div className="space-y-3">
-                  <CategoryArtwork category={offer.category} title={offer.title} />
+              <StaggerRevealItem key={offer.id} index={index} className="h-full">
+                <InteractiveCard className="h-full rounded-2xl ss-glass-elevated p-4 hover:border-[var(--ss-border-strong)] hover:shadow-[var(--ss-shadow-card-hover)]">
+                  <article
+                    data-testid={`offer-card-${offer.id}`}
+                    className="flex flex-col justify-between gap-3.5 h-full"
+                  >
+                    <div className="space-y-3">
+                      <CategoryArtwork category={offer.category} title={offer.title} />
 
-                  <div className="flex items-center justify-between gap-2">
-                    <div className="flex items-center gap-1.5">
-                      <span
-                        className={`text-[11px] font-bold px-2.5 py-0.5 rounded-full border ${stateBadge.cls}`}
-                      >
-                        {stateBadge.label}
-                      </span>
-                      <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-[var(--ss-bg-muted)] text-[var(--ss-ink-secondary)]">
-                        {offer.level}
-                      </span>
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="flex items-center gap-1.5">
+                          <span
+                            className={`text-[11px] font-bold px-2.5 py-0.5 rounded-full border ${stateBadge.cls}`}
+                          >
+                            {stateBadge.label}
+                          </span>
+                          <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-[var(--ss-bg-muted)] text-[var(--ss-ink-secondary)]">
+                            {offer.level}
+                          </span>
+                        </div>
+
+                        <span
+                          data-testid="offer-cost-badge"
+                          className="inline-flex items-center gap-1 rounded-full bg-[var(--ss-bg-amber-soft)] border border-[var(--ss-credit-gold)]/35 text-[var(--ss-credit-gold-ink)] px-2.5 py-0.5 text-xs font-bold tabular-nums"
+                        >
+                          <Coins className="w-3.5 h-3.5" />
+                          {offer.creditCost} cr
+                        </span>
+                      </div>
+
+                      <div className="space-y-1">
+                        <h2 className="text-base font-bold leading-snug text-[var(--ss-ink-primary)]">
+                          {offer.title}
+                        </h2>
+                        <p className="text-xs sm:text-sm text-[var(--ss-ink-secondary)] leading-relaxed line-clamp-2">
+                          {offer.description}
+                        </p>
+                      </div>
                     </div>
 
-                    <span className="inline-flex items-center gap-1 rounded-full bg-[var(--ss-bg-amber-soft)] border border-[var(--ss-credit-gold)]/40 text-[var(--ss-credit-gold-ink)] px-2.5 py-0.5 text-xs font-bold tabular-nums">
-                      <Coins className="w-3.5 h-3.5" />
-                      {offer.creditCost} cr
-                    </span>
-                  </div>
+                    <div className="space-y-2.5 pt-2.5 border-t border-[var(--ss-border-subtle)]">
+                      <div className="flex items-center justify-between text-xs text-[var(--ss-ink-secondary)]">
+                        <div className="flex items-center gap-2 min-w-0">
+                          <span
+                            className="w-6 h-6 rounded-full text-[10px] font-bold text-white flex items-center justify-center shrink-0"
+                            style={{ backgroundColor: mentor?.avatarColor ?? '#2DD4BF' }}
+                          >
+                            {offer.mentorName
+                              .split(' ')
+                              .map((p) => p[0])
+                              .join('')
+                              .slice(0, 2)}
+                          </span>
+                          <span className="font-semibold text-[var(--ss-ink-primary)] truncate">
+                            {offer.mentorName}
+                          </span>
+                        </div>
 
-                  <div className="space-y-1">
-                    <h2 className="text-base sm:text-lg font-bold leading-snug text-[var(--ss-ink-primary)]">
-                      {offer.title}
-                    </h2>
-                    <p className="text-xs sm:text-sm text-[var(--ss-ink-secondary)] leading-relaxed line-clamp-2">
-                      {offer.description}
-                    </p>
-                  </div>
-                </div>
+                        <div className="flex items-center gap-3 tabular-nums shrink-0">
+                          <span className="inline-flex items-center gap-1">
+                            <Clock className="w-3.5 h-3.5" />
+                            {offer.durationMinutes}m
+                          </span>
+                          <span className="inline-flex items-center gap-1 text-[var(--ss-credit-gold-ink)] font-semibold">
+                            <Star className="w-3.5 h-3.5 fill-[var(--ss-credit-gold)] text-[var(--ss-credit-gold)]" />
+                            {ratingSummary.average !== null
+                              ? `${ratingSummary.average} (${ratingSummary.count})`
+                              : 'New'}
+                          </span>
+                        </div>
+                      </div>
 
-                <div className="space-y-2.5 pt-2.5 border-t border-[var(--ss-border-subtle)]">
-                  <div className="flex items-center justify-between text-xs text-[var(--ss-ink-secondary)]">
-                    <div className="flex items-center gap-2 min-w-0">
-                      <span
-                        className="w-6 h-6 rounded-full text-[10px] font-bold text-white flex items-center justify-center shrink-0"
-                        style={{ backgroundColor: mentor?.avatarColor ?? '#00C2A8' }}
-                      >
-                        {offer.mentorName
-                          .split(' ')
-                          .map((p) => p[0])
-                          .join('')
-                          .slice(0, 2)}
-                      </span>
-                      <span className="font-semibold text-[var(--ss-ink-primary)] truncate">
-                        {offer.mentorName}
-                      </span>
+                      <div className="text-xs text-[var(--ss-ink-secondary)] flex items-center gap-1.5">
+                        <Calendar className="w-3.5 h-3.5 shrink-0 text-[var(--ss-accent-cyan)]" />
+                        {nextOpenSlot ? (
+                          <span className="truncate">
+                            <strong className="text-[var(--ss-ink-primary)]">{openSlots.length}</strong>{' '}
+                            open {openSlots.length === 1 ? 'slot' : 'slots'} ·{' '}
+                            {formatSlotWindow(nextOpenSlot.startTime, nextOpenSlot.endTime)}
+                          </span>
+                        ) : (
+                          <span className="font-semibold text-[var(--ss-fully-booked)]">
+                            0 available future slots
+                          </span>
+                        )}
+                      </div>
+
+                      {isOwnOffer ? (
+                        <button
+                          type="button"
+                          onClick={onNavigateToMentorDesk}
+                          className="w-full py-2 px-4 rounded-xl border border-[var(--ss-border-strong)] text-[var(--ss-accent-cyan)] text-xs sm:text-sm font-semibold hover:bg-[var(--ss-bg-accent-soft)] transition cursor-pointer"
+                          title="You own this offer — self-booking is disabled"
+                        >
+                          Your Offer · Manage in Mentor Desk
+                        </button>
+                      ) : (
+                        <button
+                          type="button"
+                          data-testid={!isFullyBooked && !insufficientCredits ? 'offer-book-btn' : undefined}
+                          disabled={isFullyBooked || insufficientCredits}
+                          onClick={() => onSelectOfferToBook(offer)}
+                          className={`w-full py-2.5 px-4 rounded-xl text-sm font-bold transition ${
+                            isFullyBooked || insufficientCredits
+                              ? 'bg-[var(--ss-bg-muted)] text-[var(--ss-ink-muted)] border border-[var(--ss-border-subtle)] cursor-not-allowed'
+                              : 'ss-cta-glow cursor-pointer'
+                          }`}
+                        >
+                          {isFullyBooked
+                            ? 'Fully Booked'
+                            : insufficientCredits
+                              ? `Need ${offer.creditCost} Credits (${activeMember.availableCredits} avail)`
+                              : 'Book Session'}
+                        </button>
+                      )}
                     </div>
-
-                    <div className="flex items-center gap-3 tabular-nums shrink-0">
-                      <span className="inline-flex items-center gap-1">
-                        <Clock className="w-3.5 h-3.5" />
-                        {offer.durationMinutes}m
-                      </span>
-                      <span className="inline-flex items-center gap-1 text-[var(--ss-credit-gold-ink)] font-semibold">
-                        <Star className="w-3.5 h-3.5 fill-[var(--ss-credit-gold)] text-[var(--ss-credit-gold)]" />
-                        {ratingSummary.average !== null
-                          ? `${ratingSummary.average} (${ratingSummary.count})`
-                          : 'New'}
-                      </span>
-                    </div>
-                  </div>
-
-                  <div className="text-xs text-[var(--ss-ink-secondary)] flex items-center gap-1.5">
-                    <Calendar className="w-3.5 h-3.5 shrink-0 text-[var(--ss-accent-cyan)]" />
-                    {nextOpenSlot ? (
-                      <span className="truncate">
-                        <strong className="text-[var(--ss-ink-primary)]">{openSlots.length}</strong>{' '}
-                        open {openSlots.length === 1 ? 'slot' : 'slots'} ·{' '}
-                        {formatSlotWindow(nextOpenSlot.startTime, nextOpenSlot.endTime)}
-                      </span>
-                    ) : (
-                      <span className="font-semibold text-[var(--ss-fully-booked)]">
-                        0 available future slots
-                      </span>
-                    )}
-                  </div>
-
-                  {isOwnOffer ? (
-                    <div className="space-y-1.5">
-                      <p className="text-[11px] text-[var(--ss-ink-secondary)]">
-                        You own this offer — self-booking is disabled.
-                      </p>
-                      <button
-                        type="button"
-                        onClick={onNavigateToMentorDesk}
-                        className="w-full py-2 px-4 rounded-xl border border-[var(--ss-border-strong)] text-[var(--ss-accent-cyan)] text-sm font-semibold hover:bg-[var(--ss-bg-accent-soft)] transition cursor-pointer"
-                      >
-                        Manage in Mentor Desk
-                      </button>
-                    </div>
-                  ) : (
-                    <button
-                      type="button"
-                      disabled={isFullyBooked || insufficientCredits}
-                      onClick={() => onSelectOfferToBook(offer)}
-                      className="w-full py-2.5 px-4 rounded-xl ss-cta-glow text-sm font-bold transition cursor-pointer disabled:bg-none disabled:bg-[var(--ss-bg-muted)] disabled:text-[var(--ss-ink-secondary)] disabled:shadow-none disabled:border disabled:border-[var(--ss-border-subtle)] disabled:cursor-not-allowed"
-                    >
-                      {isFullyBooked
-                        ? 'Fully Booked'
-                        : insufficientCredits
-                          ? `Need ${offer.creditCost} Credits (${activeMember.availableCredits} avail)`
-                          : 'Book Session'}
-                    </button>
-                  )}
-                </div>
-              </motion.article>
+                  </article>
+                </InteractiveCard>
+              </StaggerRevealItem>
             );
           })}
         </div>

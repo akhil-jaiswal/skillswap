@@ -37,16 +37,15 @@
 
   :root[data-theme='dark'] body {
     background-image:
-      radial-gradient(ellipse 68% 42% at 18% -6%, rgba(77, 226, 230, 0.14), transparent 60%),
-      radial-gradient(ellipse 58% 45% at 88% 8%, rgba(124, 108, 255, 0.14), transparent 60%),
-      radial-gradient(ellipse 60% 45% at 62% 96%, rgba(0, 194, 168, 0.1), transparent 60%);
+      radial-gradient(ellipse 62% 38% at 14% -4%, rgba(85, 229, 223, 0.1), transparent 60%),
+      radial-gradient(ellipse 52% 40% at 88% 8%, rgba(129, 140, 248, 0.11), transparent 60%);
     background-attachment: fixed;
   }
 
   :root[data-theme='light'] body {
     background-image:
-      radial-gradient(ellipse 60% 40% at 15% -5%, rgba(8, 145, 178, 0.08), transparent 60%),
-      radial-gradient(ellipse 55% 40% at 88% 5%, rgba(109, 92, 232, 0.06), transparent 60%);
+      radial-gradient(ellipse 58% 36% at 15% -5%, rgba(8, 145, 178, 0.07), transparent 60%),
+      radial-gradient(ellipse 52% 38% at 88% 5%, rgba(99, 102, 241, 0.05), transparent 60%);
     background-attachment: fixed;
   }
 
@@ -75,26 +74,141 @@
   background: var(--ss-bg-surface);
   border: 1px solid var(--ss-border-subtle);
   box-shadow: var(--ss-shadow-card);
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
 }
 
 .ss-glass-elevated {
   background: var(--ss-bg-elevated);
   border: 1px solid var(--ss-border-subtle);
   box-shadow: var(--ss-shadow-card);
-  backdrop-filter: blur(20px);
-  -webkit-backdrop-filter: blur(20px);
 }
 
 .ss-cta-glow {
-  background: linear-gradient(135deg, #00c2a8 0%, #4de2e6 100%);
-  color: #051824;
+  background: linear-gradient(135deg, #2dd4bf 0%, #55e5df 100%);
+  color: #061523;
   box-shadow: var(--ss-glow-primary);
 }
 
 .ss-cta-glow:hover {
   filter: brightness(1.06);
+}
+
+.ss-cta-glow:active {
+  transform: scale(0.985);
+}
+
+/* Lightweight SVG/CSS Transform Animations */
+@keyframes ss-orbit-slow {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes ss-orbit-reverse {
+  from {
+    transform: rotate(360deg);
+  }
+  to {
+    transform: rotate(0deg);
+  }
+}
+
+@keyframes ss-float-gentle {
+  0%,
+  100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-4px);
+  }
+}
+
+@keyframes ss-shadow-pulse {
+  0%,
+  100% {
+    transform: scaleX(1);
+    opacity: 0.45;
+  }
+  50% {
+    transform: scaleX(0.88);
+    opacity: 0.28;
+  }
+}
+
+@keyframes ss-eye-blink {
+  0%,
+  93%,
+  100% {
+    transform: scaleY(1);
+  }
+  96% {
+    transform: scaleY(0.08);
+  }
+}
+
+@keyframes ss-wave-hand {
+  0%,
+  100% {
+    transform: rotate(0deg);
+  }
+  30% {
+    transform: rotate(-16deg);
+  }
+  60% {
+    transform: rotate(12deg);
+  }
+}
+
+.ss-anim-orbit {
+  transform-origin: center;
+  animation: ss-orbit-slow 24s linear infinite;
+}
+
+.ss-anim-orbit-reverse {
+  transform-origin: center;
+  animation: ss-orbit-reverse 18s linear infinite;
+}
+
+.ss-anim-float {
+  animation: ss-float-gentle 3.8s ease-in-out infinite;
+}
+
+.ss-anim-shadow {
+  transform-origin: center;
+  animation: ss-shadow-pulse 3.8s ease-in-out infinite;
+}
+
+.ss-anim-blink {
+  transform-origin: center;
+  animation: ss-eye-blink 4.6s ease-in-out infinite;
+}
+
+.ss-anim-wave {
+  transform-origin: bottom center;
+  animation: ss-wave-hand 0.55s ease-in-out 2;
+}
+
+html.ss-tab-hidden *,
+:root[data-reduced-motion='true'] *,
+:root[data-reduced-motion='true'] *::before,
+:root[data-reduced-motion='true'] *::after {
+  animation-play-state: paused !important;
+}
+
+:root[data-reduced-motion='true'] {
+  scroll-behavior: auto;
+}
+
+:root[data-reduced-motion='true'] *,
+:root[data-reduced-motion='true'] *::before,
+:root[data-reduced-motion='true'] *::after {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
 }
 
 @media (prefers-reduced-motion: reduce) {

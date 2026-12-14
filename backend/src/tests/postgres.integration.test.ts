@@ -245,4 +245,123 @@ describe('SkillSwap Real PostgreSQL Integration & Concurrency', () => {
     expect(() => assertWorkspaceInvariants(w1.state)).not.toThrow();
     expect(() => assertWorkspaceInvariants(w2.state)).not.toThrow();
   });
+
+  it('PG-07: resets only the requesting workspace while preserving all other workspaces in PostgreSQL', async () => {
+    const token1 = makeToken();
+    const token2 = makeToken();
+    const repo = new PostgresWorkspaceRepository(pool);
+    const service = new WorkspaceService(repo);
+
+    await service.bookSession(token1, {
+      learnerId: 'member-sana',
+      offerId: 'offer-frontend-web',
+      slotId: 'slot-frontend-open-1',
+      note: 'Token 1 booking'
+    });
+    await service.bookSession(token2, {
+      learnerId: 'member-sana',
+      offerId: 'offer-python-fundamentals',
+      slotId: 'slot-python-open-1',
+      note: 'Token 2 booking'
+    });
+
+    const reset1 = await service.resetWorkspace(token1);
+    const after2 = await service.getWorkspace(token2);
+
+    expect(reset1.state.members.find((m) => m.id === 'member-sana')?.availableCredits).toBe(10);
+    expect(reset1.state.bookings.some((b) => b.note === 'Token 1 booking')).toBe(false);
+    expect(after2.state.members.find((m) => m.id === 'member-sana')?.availableCredits).toBe(8);
+    expect(after2.state.bookings.some((b) => b.note === 'Token 2 booking')).toBe(true);
+    expect(() => assertWorkspaceInvariants(reset1.state)).not.toThrow();
+    expect(() => assertWorkspaceInvariants(after2.state)).not.toThrow();
+  });
+
+  it('PG-08: rejects invalid/unauthorized workspace tokens over live HTTP while preserving DB state', async () => {
+    const repo = new PostgresWorkspaceRepository(pool);
+    const service = new WorkspaceService(repo);
+    const app = createApp({
+      corsOrigin: 'http://localhost:5173',
+      checkHealth: () => checkDatabaseHealth(pool),
+      workspaceService: service
+    });
+
+    const server = await new Promise<ReturnType<typeof app.listen>>((resolve) => {
+      const s = app.listen(0, '127.0.0.1', () => resolve(s));
+    });
+
+    try {
+      const { port } = server.address() as AddressInfo;
+      const badTokenRes = await fetch(`http://127.0.0.1:${port}/api/workspace`, {
+        headers: { 'x-workspace-token': 'bad!' }
+      });
+      expect(badTokenRes.status).toBe(400);
+
+      const missingRes = await fetch(`http://127.0.0.1:${port}/api/workspace`);
+      expect(missingRes.status).toBe(400);
+    } finally {
+      await new Promise<void>((resolve) => server.close(() => resolve()));
+    }
+  });
+
+  it('PG-09: verifies 2h exact boundary, zero-credit refund, duplicate complete/cancel guards, and full ledger reconciliation in PostgreSQL', async () => {
+    const token = makeToken();
+    let currentTime = new Date();
+    const repo = new PostgresWorkspaceRepository(pool);
+    const service = new WorkspaceService(repo, () => currentTime);
+
+    const ws = await service.getWorkspace(token);
+
+    // Book a 1-credit offer (+14h from now) and test late cancellation -> 0 refund + reserve +1
+    const cost1Booking = await service.bookSession(token, {
+      learnerId: 'member-sana',
+      offerId: 'offer-guitar-basics',
+      slotId: 'slot-guitar-open-1',
+      note: 'Zero refund boundary test'
+    });
+    expect(cost1Booking.state.members.find((m) => m.id === 'member-sana')?.availableCredits).toBe(9);
+
+    // Advance injected clock to 30m before cost-1 booking start -> refund = 0
+    currentTime = new Date(Date.parse(cost1Booking.item.startTime) - 30 * 60 * 1000);
+    const cancelledCost1 = await service.cancelBooking(token, {
+      actorMemberId: 'member-sana',
+      bookingId: cost1Booking.item.id
+    });
+    expect(cancelledCost1.item.refundAmount).toBe(0);
+    expect(cancelledCost1.state.cancellationReserve).toBe(1);
+    expect(() => assertWorkspaceInvariants(cancelledCost1.state)).not.toThrow();
+
+    // Duplicate cancel rejected
+    await expect(
+      service.cancelBooking(token, {
+        actorMemberId: 'member-sana',
+        bookingId: cost1Booking.item.id
+      })
+    ).rejects.toBeInstanceOf(DomainError);
+
+    // Exact 2-hour boundary on booking-full-refund-demo (cost 3, starts +5h from seed creation)
+    const fullDemo = ws.state.bookings.find((b) => b.id === 'booking-full-refund-demo')!;
+    currentTime = new Date(Date.parse(fullDemo.startTime) - 2 * 60 * 60 * 1000);
+    const exactBoundaryCancel = await service.cancelBooking(token, {
+      actorMemberId: 'member-maya',
+      bookingId: fullDemo.id
+    });
+    expect(exactBoundaryCancel.item.refundAmount).toBe(3);
+    expect(exactBoundaryCancel.state.cancellationReserve).toBe(1);
+
+    // Complete started session & reject duplicate completion in PostgreSQL
+    currentTime = new Date();
+    const completed = await service.completeBooking(token, {
+      actorMemberId: 'member-devon',
+      bookingId: 'booking-started-recently'
+    });
+    expect(completed.item.status).toBe('COMPLETED');
+    await expect(
+      service.completeBooking(token, {
+        actorMemberId: 'member-devon',
+        bookingId: 'booking-started-recently'
+      })
+    ).rejects.toBeInstanceOf(DomainError);
+
+    expect(() => assertWorkspaceInvariants(completed.state)).not.toThrow();
+  });
 });

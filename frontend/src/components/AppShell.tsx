@@ -5,15 +5,21 @@ import {
   Coins,
   Compass,
   GraduationCap,
+  HelpCircle,
   Lock,
+  Monitor,
+  Moon,
   RefreshCw,
   RotateCcw,
+  Sun,
   Users,
   Wallet,
   X
 } from 'lucide-react';
 import { useEffect, useState, type ReactNode } from 'react';
+import type { ThemePreference } from '../hooks/useTheme.ts';
 import type { Member, ModuleTab, WorkspaceState } from '../types/skillswap.ts';
+import { DemoGuideModal } from './DemoGuideModal.tsx';
 
 interface AppShellProps {
   activeTab: ModuleTab;
@@ -27,6 +33,8 @@ interface AppShellProps {
   onResetWorkspace: () => Promise<boolean> | void;
   onReloadWorkspace: () => void;
   mutating: boolean;
+  themePreference: ThemePreference;
+  onChangeTheme: (pref: ThemePreference) => void;
   children: ReactNode;
 }
 
@@ -67,6 +75,12 @@ const CORE_NAV_ITEMS: {
   }
 ];
 
+const THEME_OPTIONS: { value: ThemePreference; label: string; icon: typeof Sun }[] = [
+  { value: 'light', label: 'Light theme', icon: Sun },
+  { value: 'dark', label: 'Dark theme', icon: Moon },
+  { value: 'system', label: 'System theme', icon: Monitor }
+];
+
 function getInitials(name: string): string {
   return name
     .split(' ')
@@ -88,9 +102,12 @@ export function AppShell({
   onResetWorkspace,
   onReloadWorkspace,
   mutating,
+  themePreference,
+  onChangeTheme,
   children
 }: AppShellProps) {
   const [confirmResetOpen, setConfirmResetOpen] = useState(false);
+  const [demoGuideOpen, setDemoGuideOpen] = useState(false);
 
   useEffect(() => {
     if (!confirmResetOpen) return;
@@ -116,7 +133,7 @@ export function AppShell({
       : 0;
 
   return (
-    <div className="min-h-screen bg-[var(--ss-bg-canvas)] text-[var(--ss-ink-primary)] flex">
+    <div className="min-h-screen bg-[var(--ss-bg-canvas)] text-[var(--ss-ink-primary)] flex transition-colors duration-150">
       {/* Desktop Left Sidebar */}
       <aside className="hidden lg:flex lg:w-72 lg:flex-col lg:fixed lg:inset-y-0 bg-[var(--ss-bg-surface)] border-r border-[var(--ss-border-subtle)] z-40">
         {/* Brand Header */}
@@ -172,7 +189,7 @@ export function AppShell({
 
         {/* Compact Live Wallet Summary */}
         {activeMember && (
-          <div className="mx-3 mb-4 rounded-xl bg-[var(--ss-brand-primary)] text-white p-4 space-y-3">
+          <div className="mx-3 mb-4 rounded-xl bg-[var(--ss-wallet-card-bg)] text-white p-4 space-y-3 border border-[var(--ss-border-subtle)]">
             <div className="flex items-center justify-between text-xs text-[var(--ss-accent-lime)] font-semibold uppercase tracking-wider">
               <span>Live Wallet</span>
               <span className="font-mono">Time Credits</span>
@@ -261,9 +278,9 @@ export function AppShell({
       <div className="flex-1 flex flex-col min-w-0 lg:pl-72">
         {/* Top Header Bar (Always visible on desktop, tablet, and mobile) */}
         <header className="sticky top-0 z-30 bg-[var(--ss-bg-surface)]/95 backdrop-blur-md border-b border-[var(--ss-border-subtle)]">
-          <div className="max-w-7xl mx-auto px-3 sm:px-6 py-2.5 flex items-center justify-between gap-2 sm:gap-4">
+          <div className="max-w-7xl mx-auto px-3 sm:px-6 py-2.5 flex items-center justify-between gap-2 sm:gap-3">
             {/* Left: Roll No + Brand (on mobile) + Page Context (on desktop) */}
-            <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
+            <div className="flex items-center gap-2 sm:gap-3 min-w-0">
               <button
                 type="button"
                 onClick={() => onSelectTab('marketplace')}
@@ -290,10 +307,10 @@ export function AppShell({
               </div>
             </div>
 
-            {/* Right: Active Member Pill + Sync + Reset Demo */}
+            {/* Right: Active Member Pill + Theme Switcher + How to Demo + Sync + Reset */}
             <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
               {activeMember && (
-                <div className="hidden sm:inline-flex items-center gap-2 rounded-full bg-[var(--ss-bg-muted)] border border-[var(--ss-border-subtle)] px-3 py-1">
+                <div className="hidden xl:inline-flex items-center gap-2 rounded-full bg-[var(--ss-bg-muted)] border border-[var(--ss-border-subtle)] px-3 py-1">
                   <span
                     className="w-5 h-5 rounded-full text-[10px] font-bold text-white flex items-center justify-center shrink-0"
                     style={{ backgroundColor: activeMember.avatarColor }}
@@ -303,14 +320,53 @@ export function AppShell({
                   <span className="text-xs font-semibold text-[var(--ss-ink-primary)]">
                     {activeMember.name}
                   </span>
-                  <span className="text-xs font-bold tabular-nums text-[var(--ss-brand-primary)] bg-[var(--ss-accent-lime)]/60 px-2 py-0.5 rounded-full">
+                  <span className="text-xs font-bold tabular-nums text-[var(--ss-ink-primary)] bg-[var(--ss-bg-lime-soft)] px-2 py-0.5 rounded-full">
                     {activeMember.availableCredits} cr
                   </span>
                 </div>
               )}
 
+              {/* Light / Dark / System Theme Switcher */}
+              <div
+                role="group"
+                aria-label="Theme switcher"
+                className="inline-flex items-center rounded-lg border border-[var(--ss-border-subtle)] bg-[var(--ss-bg-canvas)] p-0.5"
+              >
+                {THEME_OPTIONS.map((opt) => {
+                  const Icon = opt.icon;
+                  const active = themePreference === opt.value;
+                  return (
+                    <button
+                      key={opt.value}
+                      type="button"
+                      onClick={() => onChangeTheme(opt.value)}
+                      aria-label={opt.label}
+                      aria-pressed={active}
+                      title={opt.label}
+                      className={`p-1.5 rounded-md transition cursor-pointer ${
+                        active
+                          ? 'bg-[var(--ss-brand-primary)] text-[var(--ss-accent-lime)]'
+                          : 'text-[var(--ss-ink-secondary)] hover:text-[var(--ss-ink-primary)]'
+                      }`}
+                    >
+                      <Icon className="w-3.5 h-3.5" />
+                    </button>
+                  );
+                })}
+              </div>
+
+              <button
+                type="button"
+                onClick={() => setDemoGuideOpen(true)}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--ss-border-subtle)] bg-[var(--ss-bg-surface)] hover:bg-[var(--ss-bg-muted)] px-2.5 py-1.5 text-xs font-semibold text-[var(--ss-ink-primary)] transition cursor-pointer"
+                title="How to demo SkillSwap"
+              >
+                <HelpCircle className="w-3.5 h-3.5 text-[var(--ss-brand-primary)] dark:text-[var(--ss-accent-lime)]" />
+                <span className="hidden sm:inline">How to demo</span>
+              </button>
+
               <span
-                className="hidden xl:inline-block text-[11px] font-mono text-[var(--ss-ink-muted)] px-1.5"
+                className="hidden 2xl:inline-block text-[11px] font-mono text-[var(--ss-ink-muted)] px-1"
                 title={`Isolated workspace token: ${workspaceToken}`}
               >
                 v{workspaceVersion || 1}
@@ -324,7 +380,7 @@ export function AppShell({
                 title="Refresh workspace from PostgreSQL"
               >
                 <RefreshCw className="w-3.5 h-3.5" />
-                <span className="hidden sm:inline">Sync</span>
+                <span className="hidden md:inline">Sync</span>
               </button>
 
               <button
@@ -335,7 +391,7 @@ export function AppShell({
                 title="Reset demo workspace"
               >
                 <RotateCcw className="w-3.5 h-3.5" />
-                <span className="hidden sm:inline">Reset Demo</span>
+                <span className="hidden md:inline">Reset Demo</span>
               </button>
             </div>
           </div>
@@ -363,7 +419,7 @@ export function AppShell({
                         className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold transition cursor-pointer border whitespace-nowrap ${
                           isActive
                             ? 'bg-[var(--ss-brand-primary)] text-white border-[var(--ss-brand-primary)]'
-                            : 'bg-white text-[var(--ss-ink-primary)] border-[var(--ss-border-subtle)]'
+                            : 'bg-[var(--ss-bg-surface)] text-[var(--ss-ink-primary)] border-[var(--ss-border-subtle)]'
                         }`}
                       >
                         <span
@@ -392,11 +448,11 @@ export function AppShell({
         </header>
 
         {/* Main Workspace Container */}
-        <main className="flex-1 w-full max-w-7xl mx-auto px-3 sm:px-6 py-5 sm:py-8 pb-24 lg:pb-10">
+        <main className="flex-1 w-full max-w-7xl mx-auto px-3 sm:px-6 py-4 sm:py-6 pb-24 lg:pb-10">
           {children}
         </main>
 
-        {/* Footer (desktop & above mobile bottom bar) */}
+        {/* Footer */}
         <footer className="border-t border-[var(--ss-border-subtle)] bg-[var(--ss-bg-surface)] py-4 px-4 sm:px-6 mb-16 lg:mb-0">
           <div className="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-[var(--ss-ink-secondary)]">
             <span>
@@ -426,7 +482,7 @@ export function AppShell({
                 type="button"
                 onClick={() => onSelectTab(item.id)}
                 className={`flex flex-col items-center justify-center gap-1 text-[11px] font-semibold transition cursor-pointer ${
-                  isCurrent ? 'text-[var(--ss-brand-primary)]' : 'text-[var(--ss-ink-secondary)]'
+                  isCurrent ? 'text-[var(--ss-brand-primary)] dark:text-[var(--ss-accent-lime)]' : 'text-[var(--ss-ink-secondary)]'
                 }`}
               >
                 <span
@@ -447,7 +503,7 @@ export function AppShell({
       <AnimatePresence>
         {confirmResetOpen && (
           <div
-            className="fixed inset-0 z-[var(--ss-z-modal)] flex items-center justify-center p-4 bg-[#15251F]/50 backdrop-blur-xs"
+            className="fixed inset-0 z-[var(--ss-z-modal)] flex items-center justify-center p-4 bg-[#15251F]/55 backdrop-blur-xs"
             role="dialog"
             aria-modal="true"
             aria-labelledby="reset-dialog-title"
@@ -504,6 +560,13 @@ export function AppShell({
           </div>
         )}
       </AnimatePresence>
+
+      {/* Judge-Friendly Demo Guide Modal */}
+      <DemoGuideModal
+        open={demoGuideOpen}
+        onClose={() => setDemoGuideOpen(false)}
+        workspace={workspace}
+      />
     </div>
   );
 }

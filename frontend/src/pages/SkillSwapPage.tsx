@@ -10,6 +10,7 @@ import { SessionBookingHub } from '../features/SessionBookingHub.tsx';
 import { SessionBookingModal } from '../features/SessionBookingModal.tsx';
 import { SkillMarketplace } from '../features/SkillMarketplace.tsx';
 import { useRouteTab } from '../hooks/useRouteTab.ts';
+import { useTheme } from '../hooks/useTheme.ts';
 import { useWorkspace } from '../hooks/useWorkspace.ts';
 import type { Offer } from '../types/skillswap.ts';
 
@@ -32,6 +33,7 @@ function WorkspaceSkeleton() {
 
 export function SkillSwapPage() {
   const [activeTab, navigateTab] = useRouteTab();
+  const { preference: themePreference, setTheme } = useTheme();
   const [bookingOffer, setBookingOffer] = useState<Offer | null>(null);
 
   const {
@@ -70,6 +72,8 @@ export function SkillSwapPage() {
       onResetWorkspace={resetWorkspace}
       onReloadWorkspace={() => void reload()}
       mutating={mutating}
+      themePreference={themePreference}
+      onChangeTheme={setTheme}
     >
       <StatusBanner notice={notice} onDismiss={clearNotice} />
 

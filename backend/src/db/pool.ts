@@ -6,9 +6,10 @@ let poolInstance: Pool | null = null;
 export function getPool(): Pool {
   if (!poolInstance) {
     const env = getEnv();
+    const requiresSsl = env.DATABASE_SSL || env.DATABASE_URL.includes('sslmode=require');
     poolInstance = new Pool({
       connectionString: env.DATABASE_URL,
-      ssl: env.DATABASE_SSL ? { rejectUnauthorized: false } : false,
+      ssl: requiresSsl ? { rejectUnauthorized: false } : false,
       max: 10,
       idleTimeoutMillis: 30_000,
       connectionTimeoutMillis: 5_000

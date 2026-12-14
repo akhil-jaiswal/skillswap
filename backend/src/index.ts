@@ -21,9 +21,9 @@ async function startServer(): Promise<void> {
     workspaceService
   });
 
-  const server = app.listen(env.PORT, () => {
+  const server = app.listen(env.PORT, '0.0.0.0', () => {
     console.info(
-      `[skillswap-backend] Listening on port ${env.PORT} (${env.NODE_ENV}) | Roll No: 2601010023`
+      `[skillswap-backend] Listening on 0.0.0.0:${env.PORT} (${env.NODE_ENV}) | Roll No: 2601010023`
     );
   });
 

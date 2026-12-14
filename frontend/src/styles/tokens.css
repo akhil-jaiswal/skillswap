@@ -1,5 +1,7 @@
 :root {
-  /* Editorial & Fintech Palette */
+  color-scheme: light;
+
+  /* Editorial & Fintech Palette (Light) */
   --ss-bg-canvas: #f5f6f0;
   --ss-bg-surface: #ffffff;
   --ss-bg-elevated: #fcfcf9;
@@ -7,6 +9,7 @@
   --ss-bg-accent-soft: #e5efe7;
   --ss-bg-lime-soft: #ecf7de;
   --ss-bg-amber-soft: #fdf4e3;
+  --ss-wallet-card-bg: #163e32;
 
   /* Brand & Accents */
   --ss-brand-primary: #163e32;
@@ -80,4 +83,62 @@
   --ss-z-bottom-nav: 35;
   --ss-z-modal: 50;
   --ss-z-toast: 60;
+}
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
+
+  --ss-bg-canvas: #0d1512;
+  --ss-bg-surface: #13201b;
+  --ss-bg-elevated: #182822;
+  --ss-bg-muted: #1e3129;
+  --ss-bg-accent-soft: #1a382b;
+  --ss-bg-lime-soft: #1c3a27;
+  --ss-bg-amber-soft: #312512;
+  --ss-wallet-card-bg: #163e32;
+
+  --ss-brand-primary: #25644e;
+  --ss-brand-primary-hover: #2d795e;
+  --ss-accent-lime: #c8e6a4;
+  --ss-credit-gold: #e4b668;
+  --ss-credit-gold-ink: #f3cc82;
+
+  --ss-ink-primary: #eef3ee;
+  --ss-ink-secondary: #aec0b6;
+  --ss-ink-muted: #8ea197;
+  --ss-border-subtle: #253b32;
+  --ss-border-strong: #355346;
+
+  --ss-success: #79d9a4;
+  --ss-success-bg: #153124;
+  --ss-success-border: #25573f;
+
+  --ss-danger: #fda29b;
+  --ss-danger-bg: #361918;
+  --ss-danger-border: #632825;
+
+  --ss-warning: #f7c77c;
+  --ss-warning-bg: #322411;
+  --ss-warning-border: #5c401c;
+
+  --ss-pending: #93c5fd;
+  --ss-pending-bg: #15283d;
+  --ss-pending-border: #25476e;
+
+  --ss-completed: #c8e6a4;
+  --ss-completed-bg: #193729;
+  --ss-completed-border: #2a5b44;
+
+  --ss-cancelled: #aec0b6;
+  --ss-cancelled-bg: #1c2924;
+  --ss-cancelled-border: #2e423a;
+
+  --ss-fully-booked: #f7c77c;
+  --ss-fully-booked-bg: #312412;
+  --ss-fully-booked-border: #59401d;
+
+  --ss-shadow-card: 0 1px 2px rgba(0, 0, 0, 0.25), 0 8px 20px rgba(0, 0, 0, 0.22);
+  --ss-shadow-card-hover: 0 6px 16px rgba(0, 0, 0, 0.35), 0 14px 32px rgba(0, 0, 0, 0.28);
+  --ss-shadow-elevated: 0 24px 48px rgba(0, 0, 0, 0.55);
+  --ss-focus-ring: 0 0 0 3px rgba(200, 230, 164, 0.45), 0 0 0 5px rgba(200, 230, 164, 0.85);
 }

@@ -1,6 +1,8 @@
 @import 'tailwindcss';
 @import './tokens.css';
 
+@custom-variant dark (&:where(.dark, .dark *));
+
 @theme {
   --color-canvas: var(--ss-bg-canvas);
   --color-surface: var(--ss-bg-surface);

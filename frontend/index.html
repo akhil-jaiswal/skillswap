@@ -8,6 +8,21 @@
       name="description"
       content="Teach what you know. Learn what you need. A peer skill exchange and time-credit learning marketplace."
     />
+    <script>
+      (function () {
+        try {
+          var pref = localStorage.getItem('skillswap_theme_preference') || 'light';
+          var dark =
+            pref === 'dark' ||
+            (pref === 'system' &&
+              window.matchMedia &&
+              window.matchMedia('(prefers-color-scheme: dark)').matches);
+          var theme = dark ? 'dark' : 'light';
+          document.documentElement.setAttribute('data-theme', theme);
+          if (dark) document.documentElement.classList.add('dark');
+        } catch (e) {}
+      })();
+    </script>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link

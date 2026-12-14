@@ -1,5 +1,6 @@
 import {
   AlertCircle,
+  Award,
   CalendarCheck,
   CalendarPlus,
   CheckCircle2,
@@ -9,6 +10,7 @@ import {
   PauseCircle,
   PlayCircle,
   Plus,
+  Star,
   Trash2
 } from 'lucide-react';
 import { useMemo, useRef, useState, type FormEvent } from 'react';
@@ -22,6 +24,7 @@ import type {
   WorkspaceState
 } from '../types/skillswap.ts';
 import { formatSlotWindow, getMemberName } from './formatters.ts';
+import { computeMentorLeaderboard } from './leaderboard.ts';
 
 interface MentorDeskProps {
   workspace: WorkspaceState;
@@ -59,6 +62,8 @@ export function MentorDesk({
       .filter((booking) => booking.mentorId === activeMember.id)
       .sort((a, b) => Date.parse(a.startTime) - Date.parse(b.startTime));
   }, [activeMember.id, workspace.bookings]);
+
+  const leaderboard = useMemo(() => computeMentorLeaderboard(workspace), [workspace]);
 
   const completedMentorSessionsCount = mentorBookings.filter(
     (b) => b.status === 'COMPLETED'
@@ -160,7 +165,7 @@ export function MentorDesk({
       <div className="rounded-2xl bg-[var(--ss-bg-surface)] border border-[var(--ss-border-subtle)] p-5 sm:p-6 shadow-[var(--ss-shadow-card)] space-y-5">
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
           <div className="space-y-1">
-            <div className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[var(--ss-brand-primary)] bg-[var(--ss-bg-lime-soft)] px-3 py-1 rounded-full">
+            <div className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[var(--ss-brand-primary)] dark:text-[var(--ss-accent-lime)] bg-[var(--ss-bg-lime-soft)] px-3 py-1 rounded-full">
               <GraduationCap className="w-3.5 h-3.5" />
               <span>Mentor Desk</span>
             </div>
@@ -197,7 +202,7 @@ export function MentorDesk({
           </div>
           <div className="rounded-xl bg-[var(--ss-bg-canvas)] border border-[var(--ss-border-subtle)] p-3.5">
             <div className="text-xs text-[var(--ss-ink-secondary)]">Completed Sessions</div>
-            <div className="text-2xl font-extrabold tabular-nums mt-0.5 text-[var(--ss-brand-primary)]">
+            <div className="text-2xl font-extrabold tabular-nums mt-0.5 text-[var(--ss-brand-primary)] dark:text-[var(--ss-accent-lime)]">
               {completedMentorSessionsCount}
             </div>
           </div>
@@ -214,7 +219,7 @@ export function MentorDesk({
       <div className="rounded-2xl bg-[var(--ss-bg-surface)] border border-[var(--ss-border-subtle)] p-5 sm:p-6 shadow-[var(--ss-shadow-card)] space-y-4">
         <div className="flex items-center justify-between">
           <h2 className="text-lg font-bold flex items-center gap-2">
-            <CalendarCheck className="w-5 h-5 text-[var(--ss-brand-primary)]" />
+            <CalendarCheck className="w-5 h-5 text-[var(--ss-brand-primary)] dark:text-[var(--ss-accent-lime)]" />
             <span>Incoming Bookings ({mentorBookings.length})</span>
           </h2>
           <span className="text-xs text-[var(--ss-ink-secondary)]">Chronological order</span>
@@ -239,7 +244,7 @@ export function MentorDesk({
                 >
                   <div className="space-y-1">
                     <div className="flex flex-wrap items-center gap-2 text-xs">
-                      <span className="font-bold px-2.5 py-0.5 rounded-full bg-white border border-[var(--ss-border-subtle)]">
+                      <span className="font-bold px-2.5 py-0.5 rounded-full bg-[var(--ss-bg-surface)] border border-[var(--ss-border-subtle)]">
                         {booking.status}
                       </span>
                       <span className="inline-flex items-center gap-1 font-bold text-[var(--ss-credit-gold-ink)] tabular-nums">
@@ -276,7 +281,7 @@ export function MentorDesk({
                         className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-[var(--ss-brand-primary)] text-white text-xs sm:text-sm font-semibold hover:bg-[var(--ss-brand-primary-hover)] transition cursor-pointer disabled:bg-[var(--ss-bg-muted)] disabled:text-[var(--ss-ink-secondary)] disabled:cursor-not-allowed"
                       >
                         <CheckCircle2 className="w-4 h-4 text-[var(--ss-accent-lime)]" />
-                        <span>Complete & Earn {booking.creditCost} cr</span>
+                        <span>Complete &amp; Earn {booking.creditCost} cr</span>
                       </button>
                       {!hasStarted && (
                         <span className="text-[11px] text-[var(--ss-ink-secondary)] inline-flex items-center gap-1">
@@ -293,6 +298,77 @@ export function MentorDesk({
         )}
       </div>
 
+      {/* Demo Workspace Mentor Leaderboard */}
+      <div
+        data-testid="mentor-leaderboard"
+        className="rounded-2xl bg-[var(--ss-bg-surface)] border border-[var(--ss-border-subtle)] p-5 sm:p-6 shadow-[var(--ss-shadow-card)] space-y-4"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <Award className="w-5 h-5 text-[var(--ss-credit-gold)]" />
+            <h2 className="text-lg font-bold">Demo Workspace Mentor Leaderboard</h2>
+          </div>
+          <span className="text-xs text-[var(--ss-ink-secondary)]">
+            Ranked by completed sessions, earned credits &amp; peer rating
+          </span>
+        </div>
+
+        <div className="overflow-x-auto">
+          <table className="w-full text-left border-collapse text-sm">
+            <thead>
+              <tr className="border-b border-[var(--ss-border-subtle)] text-xs uppercase tracking-wider text-[var(--ss-ink-secondary)]">
+                <th className="py-2.5 pr-3">Rank</th>
+                <th className="py-2.5 px-3">Mentor</th>
+                <th className="py-2.5 px-3 text-right">Completed</th>
+                <th className="py-2.5 px-3 text-right">Earned</th>
+                <th className="py-2.5 pl-3 text-right">Avg Rating</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-[var(--ss-border-subtle)]">
+              {leaderboard.map((row) => {
+                const isCurrent = row.memberId === activeMember.id;
+                return (
+                  <tr
+                    key={row.memberId}
+                    data-testid={`leaderboard-row-${row.memberId}`}
+                    className={isCurrent ? 'bg-[var(--ss-bg-lime-soft)]/45' : ''}
+                  >
+                    <td className="py-2.5 pr-3 font-mono font-bold tabular-nums">#{row.rank}</td>
+                    <td className="py-2.5 px-3">
+                      <div className="font-semibold text-[var(--ss-ink-primary)]">
+                        {row.name}
+                        {isCurrent && (
+                          <span className="ml-2 text-[10px] font-bold uppercase px-2 py-0.5 rounded-full bg-[var(--ss-brand-primary)] text-[var(--ss-accent-lime)]">
+                            You
+                          </span>
+                        )}
+                      </div>
+                      <div className="text-xs text-[var(--ss-ink-secondary)]">{row.headline}</div>
+                    </td>
+                    <td className="py-2.5 px-3 text-right font-bold tabular-nums">
+                      {row.completedSessions}
+                    </td>
+                    <td className="py-2.5 px-3 text-right font-bold tabular-nums text-[var(--ss-success)]">
+                      +{row.earnedCredits} cr
+                    </td>
+                    <td className="py-2.5 pl-3 text-right tabular-nums">
+                      {row.averageRating !== null ? (
+                        <span className="inline-flex items-center justify-end gap-1 font-semibold text-[var(--ss-credit-gold-ink)]">
+                          <Star className="w-3.5 h-3.5 fill-[var(--ss-credit-gold)] text-[var(--ss-credit-gold)]" />
+                          {row.averageRating} ({row.ratingCount})
+                        </span>
+                      ) : (
+                        <span className="text-xs text-[var(--ss-ink-muted)]">New</span>
+                      )}
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         {/* Publish Offer Form */}
         <form
@@ -300,7 +376,7 @@ export function MentorDesk({
           className="lg:col-span-5 rounded-2xl bg-[var(--ss-bg-surface)] border border-[var(--ss-border-subtle)] p-5 sm:p-6 shadow-[var(--ss-shadow-card)] space-y-4"
         >
           <h2 className="text-lg font-bold flex items-center gap-2">
-            <Plus className="w-5 h-5 text-[var(--ss-brand-primary)]" />
+            <Plus className="w-5 h-5 text-[var(--ss-brand-primary)] dark:text-[var(--ss-accent-lime)]" />
             <span>Create Offer</span>
           </h2>
 
@@ -344,11 +420,11 @@ export function MentorDesk({
                 className="w-full rounded-xl border border-[var(--ss-border-subtle)] bg-[var(--ss-bg-canvas)] px-3 py-2 text-sm"
               >
                 <option value="Programming">Programming</option>
-                <option value="Web & UI">Web & UI</option>
+                <option value="Web & UI">Web &amp; UI</option>
                 <option value="Design">Design</option>
                 <option value="Developer Tools">Developer Tools</option>
                 <option value="Communication">Communication</option>
-                <option value="Data & Analytics">Data & Analytics</option>
+                <option value="Data & Analytics">Data &amp; Analytics</option>
                 <option value="Creative Arts">Creative Arts</option>
                 <option value="Career">Career</option>
               </select>
@@ -419,7 +495,7 @@ export function MentorDesk({
                     defaultSlotLocalInput(26 + prev.length * 2)
                   ])
                 }
-                className="text-xs font-semibold text-[var(--ss-brand-primary)] hover:underline cursor-pointer"
+                className="text-xs font-semibold text-[var(--ss-brand-primary)] dark:text-[var(--ss-accent-lime)] hover:underline cursor-pointer"
               >
                 + Add Slot
               </button>

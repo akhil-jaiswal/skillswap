@@ -3,9 +3,11 @@ import {
   AlertTriangle,
   BookOpenCheck,
   Calendar,
+  CalendarDays,
   CheckCircle2,
   Clock,
   Coins,
+  List,
   ShieldAlert,
   Star,
   X,
@@ -19,7 +21,9 @@ import type {
   RateBookingPayload,
   WorkspaceState
 } from '../types/skillswap.ts';
-import { formatSlotWindow, getMemberName } from './formatters.ts';
+import { formatSlotWindow, formatTimestamp, getMemberName } from './formatters.ts';
+import { computeRefundBreakdown } from './refundMath.ts';
+import { SmartCalendar } from './SmartCalendar.tsx';
 
 interface MySessionsProps {
   workspace: WorkspaceState;
@@ -31,6 +35,7 @@ interface MySessionsProps {
 }
 
 type SessionFilter = 'ALL' | 'BOOKED' | 'COMPLETED' | 'CANCELLED';
+type ViewMode = 'list' | 'calendar';
 
 const STATUS_STYLE: Record<BookingStatus, string> = {
   BOOKED:
@@ -41,8 +46,6 @@ const STATUS_STYLE: Record<BookingStatus, string> = {
     'bg-[var(--ss-cancelled-bg)] text-[var(--ss-cancelled)] border-[var(--ss-cancelled-border)]'
 };
 
-const TWO_HOURS_MS = 2 * 60 * 60 * 1000;
-
 export function MySessions({
   workspace,
   activeMember,
@@ -51,14 +54,24 @@ export function MySessions({
   onCancelBooking,
   onRateBooking
 }: MySessionsProps) {
+  const [viewMode, setViewMode] = useState<ViewMode>('list');
   const [filter, setFilter] = useState<SessionFilter>('ALL');
   const [ratingTargetId, setRatingTargetId] = useState<string | null>(null);
   const [score, setScore] = useState<number>(5);
   const [comment, setComment] = useState<string>('');
   const [cancelConfirmBooking, setCancelConfirmBooking] = useState<Booking | null>(null);
+  const [nowMs, setNowMs] = useState<number>(() => Date.now());
+
+  useEffect(() => {
+    const timer = window.setInterval(() => {
+      setNowMs(Date.now());
+    }, 30_000);
+    return () => window.clearInterval(timer);
+  }, []);
 
   useEffect(() => {
     if (!cancelConfirmBooking) return;
+    setNowMs(Date.now());
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         setCancelConfirmBooking(null);
@@ -103,16 +116,6 @@ export function MySessions({
     }
   };
 
-  const nowMs = Date.now();
-
-  const computeRefundPreview = (booking: Booking) => {
-    const msUntilStart = Date.parse(booking.startTime) - nowMs;
-    const isFullRefund = msUntilStart >= TWO_HOURS_MS;
-    const expectedRefund = isFullRefund ? booking.creditCost : Math.floor(booking.creditCost / 2);
-    const nonRefundable = booking.creditCost - expectedRefund;
-    return { isFullRefund, expectedRefund, nonRefundable };
-  };
-
   const emptyMessage =
     filter === 'BOOKED'
       ? 'No active booked sessions right now. Explore the Marketplace to schedule one.'
@@ -124,9 +127,9 @@ export function MySessions({
 
   return (
     <section aria-labelledby="sessions-heading" className="space-y-6">
-      <div className="flex flex-col md:flex-row md:items-end md:justify-between gap-4">
+      <div className="flex flex-col lg:flex-row lg:items-end lg:justify-between gap-4">
         <div className="space-y-1">
-          <div className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[var(--ss-brand-primary)] bg-[var(--ss-bg-lime-soft)] px-3 py-1 rounded-full">
+          <div className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[var(--ss-brand-primary)] dark:text-[var(--ss-accent-lime)] bg-[var(--ss-bg-lime-soft)] px-3 py-1 rounded-full">
             <BookOpenCheck className="w-3.5 h-3.5" />
             <span>My Sessions</span>
           </div>
@@ -139,31 +142,79 @@ export function MySessions({
           </p>
         </div>
 
-        <div className="flex flex-wrap lg:flex-nowrap gap-1.5 shrink-0" role="group" aria-label="Filter sessions by status">
-          {(['ALL', 'BOOKED', 'COMPLETED', 'CANCELLED'] as SessionFilter[]).map((tab) => (
+        <div className="flex flex-wrap items-center gap-2.5">
+          {/* List / Calendar Toggle */}
+          <div
+            role="group"
+            aria-label="Session view mode"
+            className="inline-flex items-center rounded-xl border border-[var(--ss-border-subtle)] bg-[var(--ss-bg-surface)] p-1"
+          >
             <button
-              key={tab}
               type="button"
-              onClick={() => setFilter(tab)}
-              className={`px-3.5 py-1.5 rounded-full text-xs font-semibold transition cursor-pointer border tabular-nums ${
-                filter === tab
-                  ? 'bg-[var(--ss-brand-primary)] text-white border-[var(--ss-brand-primary)]'
-                  : 'bg-[var(--ss-bg-surface)] text-[var(--ss-ink-secondary)] border-[var(--ss-border-subtle)] hover:text-[var(--ss-ink-primary)]'
+              onClick={() => setViewMode('list')}
+              aria-pressed={viewMode === 'list'}
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer ${
+                viewMode === 'list'
+                  ? 'bg-[var(--ss-brand-primary)] text-white'
+                  : 'text-[var(--ss-ink-secondary)] hover:text-[var(--ss-ink-primary)]'
               }`}
             >
-              {tab === 'ALL'
-                ? `All (${counts.ALL})`
-                : tab === 'BOOKED'
-                  ? `Booked (${counts.BOOKED})`
-                  : tab === 'COMPLETED'
-                    ? `Completed (${counts.COMPLETED})`
-                    : `Cancelled (${counts.CANCELLED})`}
+              <List className="w-3.5 h-3.5" />
+              <span>List</span>
             </button>
-          ))}
+            <button
+              type="button"
+              onClick={() => setViewMode('calendar')}
+              aria-pressed={viewMode === 'calendar'}
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer ${
+                viewMode === 'calendar'
+                  ? 'bg-[var(--ss-brand-primary)] text-white'
+                  : 'text-[var(--ss-ink-secondary)] hover:text-[var(--ss-ink-primary)]'
+              }`}
+            >
+              <CalendarDays className="w-3.5 h-3.5" />
+              <span>Calendar</span>
+            </button>
+          </div>
+
+          {viewMode === 'list' && (
+            <div
+              className="flex flex-wrap lg:flex-nowrap gap-1.5 shrink-0"
+              role="group"
+              aria-label="Filter sessions by status"
+            >
+              {(['ALL', 'BOOKED', 'COMPLETED', 'CANCELLED'] as SessionFilter[]).map((tab) => (
+                <button
+                  key={tab}
+                  type="button"
+                  onClick={() => setFilter(tab)}
+                  className={`px-3.5 py-1.5 rounded-full text-xs font-semibold transition cursor-pointer border tabular-nums ${
+                    filter === tab
+                      ? 'bg-[var(--ss-brand-primary)] text-white border-[var(--ss-brand-primary)]'
+                      : 'bg-[var(--ss-bg-surface)] text-[var(--ss-ink-secondary)] border-[var(--ss-border-subtle)] hover:text-[var(--ss-ink-primary)]'
+                  }`}
+                >
+                  {tab === 'ALL'
+                    ? `All (${counts.ALL})`
+                    : tab === 'BOOKED'
+                      ? `Booked (${counts.BOOKED})`
+                      : tab === 'COMPLETED'
+                        ? `Completed (${counts.COMPLETED})`
+                        : `Cancelled (${counts.CANCELLED})`}
+                </button>
+              ))}
+            </div>
+          )}
         </div>
       </div>
 
-      {visibleBookings.length === 0 ? (
+      {viewMode === 'calendar' ? (
+        <SmartCalendar
+          bookings={allMyBookings}
+          members={workspace.members}
+          activeMemberId={activeMember.id}
+        />
+      ) : visibleBookings.length === 0 ? (
         <div className="rounded-2xl bg-[var(--ss-bg-surface)] border border-dashed border-[var(--ss-border-strong)] p-10 text-center space-y-2">
           <p className="text-base font-bold text-[var(--ss-ink-primary)]">No sessions found</p>
           <p className="text-sm text-[var(--ss-ink-secondary)]">{emptyMessage}</p>
@@ -177,7 +228,7 @@ export function MySessions({
             const existingRating = workspace.ratings.find((r) => r.bookingId === booking.id);
             const isRatingOpen = ratingTargetId === booking.id;
             const hasStarted = nowMs > Date.parse(booking.startTime);
-            const preview = computeRefundPreview(booking);
+            const refundInfo = computeRefundBreakdown(booking, nowMs);
 
             const refundEntry = workspace.ledgerEntries.find(
               (e) => e.bookingId === booking.id && e.type === 'REFUND'
@@ -221,7 +272,7 @@ export function MySessions({
                         <strong className="text-[var(--ss-ink-primary)]">{counterpartName}</strong>
                       </span>
                       <span className="inline-flex items-center gap-1.5">
-                        <Calendar className="w-3.5 h-3.5 text-[var(--ss-brand-primary)]" />
+                        <Calendar className="w-3.5 h-3.5 text-[var(--ss-brand-primary)] dark:text-[var(--ss-accent-lime)]" />
                         {formatSlotWindow(booking.startTime, booking.endTime)}
                       </span>
                     </div>
@@ -232,13 +283,21 @@ export function MySessions({
                       </p>
                     )}
 
+                    {/* Refund Intelligence Inline Summary */}
                     {booking.status === 'BOOKED' && isLearner && (
-                      <p className="text-xs text-[var(--ss-ink-secondary)]">
-                        Cancellation policy:{' '}
-                        {preview.isFullRefund
-                          ? `Full refund (${preview.expectedRefund} cr) available if cancelled ≥ 2 hours before start.`
-                          : `Inside 2-hour window — late cancellation refunds ${preview.expectedRefund} cr (${preview.nonRefundable} cr retained in reserve).`}
-                      </p>
+                      <div className="text-xs text-[var(--ss-ink-secondary)] bg-[var(--ss-bg-canvas)] border border-[var(--ss-border-subtle)] rounded-xl px-3.5 py-2 space-y-0.5">
+                        <div className="font-semibold text-[var(--ss-ink-primary)]">
+                          Refund Intelligence: {refundInfo.countdownLabel}
+                        </div>
+                        <div>
+                          Full refund deadline: {formatTimestamp(refundInfo.fullRefundDeadlineIso)}{' '}
+                          · Est. refund now:{' '}
+                          <strong className="tabular-nums text-[var(--ss-success)]">
+                            {refundInfo.currentEstimatedRefund} cr
+                          </strong>{' '}
+                          (Full {refundInfo.fullRefundAmount} / Late {refundInfo.lateRefundAmount})
+                        </div>
+                      </div>
                     )}
 
                     {booking.status === 'CANCELLED' && (
@@ -283,10 +342,10 @@ export function MySessions({
                         type="button"
                         disabled={mutating}
                         onClick={() => setCancelConfirmBooking(booking)}
-                        className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl border border-[var(--ss-danger-border)] bg-[var(--ss-danger-bg)] text-[var(--ss-danger)] text-xs sm:text-sm font-semibold hover:bg-red-100 transition cursor-pointer disabled:opacity-50"
+                        className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl border border-[var(--ss-danger-border)] bg-[var(--ss-danger-bg)] text-[var(--ss-danger)] text-xs sm:text-sm font-semibold hover:brightness-95 transition cursor-pointer disabled:opacity-50"
                       >
                         <XCircle className="w-4 h-4" />
-                        <span>Cancel (Refund {preview.expectedRefund} cr)</span>
+                        <span>Cancel (Refund {refundInfo.currentEstimatedRefund} cr)</span>
                       </button>
                     )}
 
@@ -331,7 +390,11 @@ export function MySessions({
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div className="flex flex-wrap items-center gap-2">
                         <span className="text-sm font-bold">Select Rating:</span>
-                        <div className="flex items-center gap-1.5" role="radiogroup" aria-label="Session star rating">
+                        <div
+                          className="flex items-center gap-1.5"
+                          role="radiogroup"
+                          aria-label="Session star rating"
+                        >
                           {[1, 2, 3, 4, 5].map((value) => (
                             <button
                               key={value}
@@ -343,7 +406,7 @@ export function MySessions({
                               className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-bold border cursor-pointer transition ${
                                 score >= value
                                   ? 'bg-[var(--ss-credit-gold)] border-[var(--ss-credit-gold)] text-[#15251F]'
-                                  : 'bg-white border-[var(--ss-border-subtle)] text-[var(--ss-ink-secondary)]'
+                                  : 'bg-[var(--ss-bg-surface)] border-[var(--ss-border-subtle)] text-[var(--ss-ink-secondary)]'
                               }`}
                             >
                               <Star className="w-3.5 h-3.5 fill-current" />
@@ -352,13 +415,16 @@ export function MySessions({
                           ))}
                         </div>
                       </div>
-                      <span className="text-xs font-bold text-[var(--ss-brand-primary)]">
+                      <span className="text-xs font-bold text-[var(--ss-brand-primary)] dark:text-[var(--ss-accent-lime)]">
                         Selected: {score} / 5
                       </span>
                     </div>
 
                     <div className="space-y-1">
-                      <label htmlFor={`rating-comment-${booking.id}`} className="block text-xs font-semibold">
+                      <label
+                        htmlFor={`rating-comment-${booking.id}`}
+                        className="block text-xs font-semibold"
+                      >
                         Review Comment (Optional)
                       </label>
                       <textarea
@@ -368,7 +434,7 @@ export function MySessions({
                         value={comment}
                         onChange={(e) => setComment(e.target.value)}
                         placeholder="Share how this peer session helped you..."
-                        className="w-full rounded-xl border border-[var(--ss-border-subtle)] bg-white px-3 py-2 text-sm"
+                        className="w-full rounded-xl border border-[var(--ss-border-subtle)] bg-[var(--ss-bg-surface)] px-3 py-2 text-sm"
                       />
                     </div>
 
@@ -396,7 +462,7 @@ export function MySessions({
         </div>
       )}
 
-      {/* Cancel Session Confirmation Dialog */}
+      {/* Refund Intelligence Cancel Confirmation Dialog */}
       <AnimatePresence>
         {cancelConfirmBooking && (
           <div
@@ -413,8 +479,7 @@ export function MySessions({
               className="w-full max-w-md rounded-2xl bg-[var(--ss-bg-surface)] border border-[var(--ss-border-subtle)] shadow-[var(--ss-shadow-elevated)] p-6 space-y-4"
             >
               {(() => {
-                const { isFullRefund, expectedRefund, nonRefundable } =
-                  computeRefundPreview(cancelConfirmBooking);
+                const info = computeRefundBreakdown(cancelConfirmBooking, nowMs);
                 return (
                   <>
                     <div className="flex items-start justify-between gap-3">
@@ -438,27 +503,49 @@ export function MySessions({
                     </div>
 
                     <p className="text-sm text-[var(--ss-ink-secondary)]">
-                      Session: <strong className="text-[var(--ss-ink-primary)]">{cancelConfirmBooking.skillTitle}</strong>
+                      Session:{' '}
+                      <strong className="text-[var(--ss-ink-primary)]">
+                        {cancelConfirmBooking.skillTitle}
+                      </strong>
                     </p>
 
-                    <div className="rounded-xl bg-[var(--ss-bg-canvas)] border border-[var(--ss-border-subtle)] p-4 space-y-2 text-sm tabular-nums">
-                      <div className="flex justify-between">
+                    <div
+                      data-testid="refund-intelligence-panel"
+                      className="rounded-xl bg-[var(--ss-bg-canvas)] border border-[var(--ss-border-subtle)] p-4 space-y-2 text-sm tabular-nums"
+                    >
+                      <div className="flex justify-between gap-2 text-xs">
+                        <span className="text-[var(--ss-ink-secondary)]">Full-Refund Deadline</span>
+                        <span className="font-semibold text-right">
+                          {formatTimestamp(info.fullRefundDeadlineIso)}
+                        </span>
+                      </div>
+                      <div className="flex justify-between gap-2 text-xs">
+                        <span className="text-[var(--ss-ink-secondary)]">Live Countdown</span>
+                        <span className="font-semibold text-right">{info.countdownLabel}</span>
+                      </div>
+                      <div className="flex justify-between pt-2 border-t border-[var(--ss-border-subtle)]">
                         <span className="text-[var(--ss-ink-secondary)]">Original Cost</span>
                         <span className="font-semibold">{cancelConfirmBooking.creditCost} credits</span>
                       </div>
-                      <div className="flex justify-between">
-                        <span className="text-[var(--ss-ink-secondary)]">Expected Refund</span>
-                        <span className="font-bold text-[var(--ss-success)]">
-                          +{expectedRefund} credits
+                      <div className="flex justify-between text-xs">
+                        <span className="text-[var(--ss-ink-secondary)]">Full / Late Policy</span>
+                        <span>
+                          {info.fullRefundAmount} cr (≥2h) / {info.lateRefundAmount} cr (&lt;2h)
                         </span>
                       </div>
-                      {nonRefundable > 0 && (
+                      <div className="flex justify-between">
+                        <span className="font-semibold">Current Estimated Refund</span>
+                        <span className="font-bold text-[var(--ss-success)]">
+                          +{info.currentEstimatedRefund} credits
+                        </span>
+                      </div>
+                      {info.nonRefundableAmount > 0 && (
                         <div className="flex justify-between">
                           <span className="text-[var(--ss-ink-secondary)]">
                             Non-refundable (Reserve)
                           </span>
                           <span className="font-bold text-[var(--ss-warning)]">
-                            {nonRefundable} credits
+                            {info.nonRefundableAmount} credits
                           </span>
                         </div>
                       )}
@@ -467,9 +554,9 @@ export function MySessions({
                     <div className="rounded-xl bg-[var(--ss-warning-bg)] border border-[var(--ss-warning-border)] p-3 text-xs text-[var(--ss-ink-primary)] flex items-start gap-2">
                       <AlertTriangle className="w-4 h-4 text-[var(--ss-warning)] shrink-0 mt-0.5" />
                       <span>
-                        {isFullRefund
-                          ? 'Because start time is at least 2 hours away, you receive a 100% credit refund. The final refund is verified atomically by the backend.'
-                          : 'Because start time is under 2 hours away, the late cancellation rule applies: refund = Math.floor(originalCost / 2). Non-refundable credits remain in the cancellation reserve.'}
+                        {info.isFullRefundWindow
+                          ? 'At least 2 hours remain before start: 100% refund applies. Final refund is verified authoritatively by the backend.'
+                          : 'Inside the 2-hour window: refund = Math.floor(originalCost / 2). Non-refundable credits stay in the cancellation reserve.'}
                       </span>
                     </div>
 

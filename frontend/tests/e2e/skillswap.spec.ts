@@ -203,4 +203,86 @@ test.describe('SkillSwap Phase 3 Regression, Responsive & Screenshot Verificatio
     await page.waitForTimeout(250);
     await page.screenshot({ path: path.join(SCREENSHOT_DIR, '06-marketplace-mobile.png') });
   });
+
+  test('E2E-05: SkillMatch recommendations, Smart Calendar, CSV export, Leaderboard, Dark Mode persistence, Demo Guide & Reset Demo', async ({
+    page
+  }) => {
+    const consoleErrors: string[] = [];
+    page.on('console', (msg) => {
+      if (msg.type() === 'error') {
+        consoleErrors.push(msg.text());
+      }
+    });
+    page.on('pageerror', (err) => {
+      consoleErrors.push(err.message);
+    });
+
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto('/');
+
+    const sidebar = page.locator('aside');
+
+    // 1. SkillMatch recommendations visible & bookable for fresh Sana (10 cr)
+    await sidebar.getByRole('button', { name: /Sana Kapoor/i }).click();
+    const skillMatch = page.getByTestId('skillmatch-section');
+    await expect(skillMatch).toBeVisible();
+    await expect(skillMatch).toContainText('Discovery Recommendations');
+    await skillMatch.getByRole('button', { name: 'Book' }).first().click();
+    await expect(page.getByRole('dialog')).toBeVisible();
+    await page.keyboard.press('Escape');
+
+    // 2. Smart Calendar toggle & navigation in My Sessions
+    await sidebar.getByRole('button', { name: /Maya Lin/i }).click();
+    await sidebar.getByRole('button', { name: 'My Sessions' }).click();
+    await page.getByRole('button', { name: 'Calendar' }).click();
+    const cal = page.getByTestId('smart-calendar-view');
+    await expect(cal).toBeVisible();
+    await cal.getByRole('button', { name: 'Next week' }).click();
+    await cal.getByRole('button', { name: 'Today' }).click();
+    await page.getByRole('button', { name: 'List' }).click();
+
+    // 3. Refund Intelligence inside Cancel dialog
+    await page.getByRole('button', { name: /Cancel \(Refund 3 cr\)/i }).click();
+    await expect(page.getByTestId('refund-intelligence-panel')).toBeVisible();
+    await expect(page.getByTestId('refund-intelligence-panel')).toContainText('Full-Refund Deadline');
+    await page.getByRole('button', { name: 'Keep Booking' }).click();
+
+    // 4. Credit Wallet CSV Export & CreditGuard bar
+    await sidebar.getByRole('button', { name: 'Credit Wallet' }).click();
+    await expect(page.getByTestId('creditguard-bar')).toBeVisible();
+    const [download] = await Promise.all([
+      page.waitForEvent('download'),
+      page.getByRole('button', { name: 'Export CSV' }).click()
+    ]);
+    expect(download.suggestedFilename()).toContain('skillswap-ledger-maya-lin.csv');
+
+    // 5. Mentor Leaderboard updates after session completion
+    await sidebar.getByRole('button', { name: /Devon Brooks/i }).click();
+    await sidebar.getByRole('button', { name: 'Mentor Desk' }).click();
+    await expect(page.getByTestId('mentor-leaderboard')).toBeVisible();
+    await page
+      .getByTestId('mentor-booking-booking-started-recently')
+      .getByRole('button', { name: /Complete & Earn 2 cr/i })
+      .click();
+    await expect(page.getByTestId('leaderboard-row-member-devon')).toContainText('+2 cr');
+
+    // 6. Dark Mode toggles cleanly and persists across browser refresh
+    await page.getByRole('button', { name: 'Dark theme' }).click();
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+    await page.reload();
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+    await page.getByRole('button', { name: 'Light theme' }).click();
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
+
+    // 7. How to demo guide & Reset Demo
+    await page.getByRole('button', { name: /How to demo/i }).click();
+    await expect(page.getByRole('dialog', { name: /How to Demo SkillSwap/i })).toBeVisible();
+    await page.keyboard.press('Escape');
+
+    await page.getByRole('button', { name: 'Reset Demo' }).click();
+    await page.getByRole('button', { name: 'Confirm Reset' }).click();
+    await expect(page.getByText(/Demo workspace reset/i)).toBeVisible();
+
+    expect(consoleErrors).toEqual([]);
+  });
 });

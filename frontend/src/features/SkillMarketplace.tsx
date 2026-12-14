@@ -2,7 +2,7 @@ import { motion } from 'framer-motion';
 import { Calendar, Clock, Coins, Search, Sparkles, Star } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import type { Member, Offer, SkillLevel, WorkspaceState } from '../types/skillswap.ts';
-import { formatSlotWindow, getMentorRatingSummary } from './formatters.ts';
+import { formatSlotWindow, getOfferRatingSummary, getOpenFutureSlots } from './formatters.ts';
 
 interface SkillMarketplaceProps {
   workspace: WorkspaceState;
@@ -10,6 +10,8 @@ interface SkillMarketplaceProps {
   onSelectOfferToBook: (offer: Offer) => void;
   onNavigateToMentorDesk: () => void;
 }
+
+type SortOption = 'featured' | 'cost-asc' | 'cost-desc' | 'rating-desc';
 
 export function SkillMarketplace({
   workspace,
@@ -20,6 +22,7 @@ export function SkillMarketplace({
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState('All');
   const [selectedLevel, setSelectedLevel] = useState<'All' | SkillLevel>('All');
+  const [sortBy, setSortBy] = useState<SortOption>('featured');
   const [onlyOpenSlots, setOnlyOpenSlots] = useState(false);
 
   const categories = useMemo(() => {
@@ -27,40 +30,59 @@ export function SkillMarketplace({
     return ['All', ...Array.from(unique)];
   }, [workspace.offers]);
 
-  const filteredOffers = useMemo(() => {
+  const filteredAndSortedOffers = useMemo(() => {
+    const nowMs = Date.now();
     const normalizedQuery = searchQuery.trim().toLowerCase();
-    return workspace.offers.filter((offer) => {
+
+    const filtered = workspace.offers.filter((offer) => {
       if (offer.status !== 'ACTIVE') return false;
       if (selectedCategory !== 'All' && offer.category !== selectedCategory) return false;
       if (selectedLevel !== 'All' && offer.level !== selectedLevel) return false;
 
-      const openSlots = workspace.slots.filter(
-        (slot) => slot.offerId === offer.id && slot.status === 'OPEN'
-      );
+      const openSlots = getOpenFutureSlots(workspace.slots, offer.id, nowMs);
       if (onlyOpenSlots && openSlots.length === 0) return false;
 
       if (!normalizedQuery) return true;
-      const mentor = workspace.members.find((m) => m.id === offer.mentorId);
       const haystack = [
         offer.title,
+        offer.mentorName,
         offer.description,
         offer.category,
-        offer.tags.join(' '),
-        mentor?.name ?? ''
+        offer.tags.join(' ')
       ]
         .join(' ')
         .toLowerCase();
       return haystack.includes(normalizedQuery);
     });
+
+    const sorted = [...filtered];
+    if (sortBy === 'cost-asc') {
+      sorted.sort((a, b) => a.creditCost - b.creditCost || a.title.localeCompare(b.title));
+    } else if (sortBy === 'cost-desc') {
+      sorted.sort((a, b) => b.creditCost - a.creditCost || a.title.localeCompare(b.title));
+    } else if (sortBy === 'rating-desc') {
+      sorted.sort((a, b) => {
+        const ra = getOfferRatingSummary(workspace.ratings, a.id);
+        const rb = getOfferRatingSummary(workspace.ratings, b.id);
+        const scoreDiff = (rb.average ?? -1) - (ra.average ?? -1);
+        if (scoreDiff !== 0) return scoreDiff;
+        return rb.count - ra.count || a.creditCost - b.creditCost;
+      });
+    }
+
+    return sorted;
   }, [
     onlyOpenSlots,
     searchQuery,
     selectedCategory,
     selectedLevel,
-    workspace.members,
+    sortBy,
     workspace.offers,
+    workspace.ratings,
     workspace.slots
   ]);
+
+  const nowMs = Date.now();
 
   return (
     <section aria-labelledby="marketplace-heading" className="space-y-6">
@@ -102,15 +124,15 @@ export function SkillMarketplace({
         </div>
       </div>
 
-      {/* Filters */}
-      <div className="rounded-2xl bg-[var(--ss-bg-surface)] border border-[var(--ss-border-subtle)] p-4 flex flex-col md:flex-row md:items-center gap-3">
+      {/* Filters & Sorting */}
+      <div className="rounded-2xl bg-[var(--ss-bg-surface)] border border-[var(--ss-border-subtle)] p-4 flex flex-col lg:flex-row lg:items-center gap-3">
         <div className="relative flex-1">
           <Search className="w-4 h-4 text-[var(--ss-ink-muted)] absolute left-3.5 top-1/2 -translate-y-1/2" />
           <input
             type="search"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Search skills, mentors, or tags (e.g. PostgreSQL, React, Pitch)..."
+            placeholder="Search by skill title, mentor name, or tag..."
             className="w-full pl-10 pr-4 py-2 rounded-xl border border-[var(--ss-border-subtle)] bg-[var(--ss-bg-canvas)] text-sm focus:outline-none focus:border-[var(--ss-brand-primary)]"
           />
         </div>
@@ -141,6 +163,18 @@ export function SkillMarketplace({
             <option value="Advanced">Advanced</option>
           </select>
 
+          <select
+            aria-label="Sort offers"
+            value={sortBy}
+            onChange={(e) => setSortBy(e.target.value as SortOption)}
+            className="px-3 py-2 rounded-xl border border-[var(--ss-border-subtle)] bg-[var(--ss-bg-canvas)] text-sm font-medium"
+          >
+            <option value="featured">Sort: Featured</option>
+            <option value="cost-asc">Credit Cost: Low to High</option>
+            <option value="cost-desc">Credit Cost: High to Low</option>
+            <option value="rating-desc">Rating: Highest Rated</option>
+          </select>
+
           <label className="inline-flex items-center gap-2 px-3 py-2 rounded-xl border border-[var(--ss-border-subtle)] bg-[var(--ss-bg-canvas)] text-sm font-medium cursor-pointer">
             <input
               type="checkbox"
@@ -154,7 +188,7 @@ export function SkillMarketplace({
       </div>
 
       {/* Offer Grid */}
-      {filteredOffers.length === 0 ? (
+      {filteredAndSortedOffers.length === 0 ? (
         <div className="rounded-2xl bg-[var(--ss-bg-surface)] border border-dashed border-[var(--ss-border-strong)] p-10 text-center space-y-3">
           <p className="text-base font-semibold">No matching skill offers found.</p>
           <p className="text-sm text-[var(--ss-ink-secondary)]">
@@ -163,12 +197,10 @@ export function SkillMarketplace({
         </div>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
-          {filteredOffers.map((offer, index) => {
+          {filteredAndSortedOffers.map((offer, index) => {
             const mentor = workspace.members.find((m) => m.id === offer.mentorId);
-            const openSlots = workspace.slots.filter(
-              (s) => s.offerId === offer.id && s.status === 'OPEN'
-            );
-            const ratingSummary = getMentorRatingSummary(workspace.ratings, offer.mentorId);
+            const openSlots = getOpenFutureSlots(workspace.slots, offer.id, nowMs);
+            const ratingSummary = getOfferRatingSummary(workspace.ratings, offer.id);
             const isOwnOffer = offer.mentorId === activeMember.id;
             const insufficientCredits = activeMember.availableCredits < offer.creditCost;
             const nextOpenSlot = openSlots[0];
@@ -176,9 +208,10 @@ export function SkillMarketplace({
             return (
               <motion.article
                 key={offer.id}
+                data-testid={`offer-card-${offer.id}`}
                 initial={{ opacity: 0, y: 8 }}
                 animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.18, delay: index * 0.03 }}
+                transition={{ duration: 0.18, delay: Math.min(index, 8) * 0.025 }}
                 className="rounded-2xl bg-[var(--ss-bg-surface)] border border-[var(--ss-border-subtle)] p-5 shadow-[var(--ss-shadow-card)] flex flex-col justify-between gap-4"
               >
                 <div className="space-y-3">
@@ -219,14 +252,14 @@ export function SkillMarketplace({
                         className="w-6 h-6 rounded-full text-[10px] font-bold text-white flex items-center justify-center"
                         style={{ backgroundColor: mentor?.avatarColor ?? '#0F5257' }}
                       >
-                        {(mentor?.name ?? 'M')
+                        {offer.mentorName
                           .split(' ')
                           .map((p) => p[0])
                           .join('')
                           .slice(0, 2)}
                       </span>
                       <span className="font-semibold text-[var(--ss-ink-primary)]">
-                        {mentor?.name ?? 'Mentor'}
+                        {offer.mentorName}
                       </span>
                     </div>
 
@@ -239,7 +272,7 @@ export function SkillMarketplace({
                         <Star className="w-3.5 h-3.5 fill-amber-400 text-amber-500" />
                         {ratingSummary.average !== null
                           ? `${ratingSummary.average} (${ratingSummary.count})`
-                          : 'New'}
+                          : 'No ratings'}
                       </span>
                     </div>
                   </div>
@@ -248,11 +281,13 @@ export function SkillMarketplace({
                     <Calendar className="w-3.5 h-3.5 shrink-0" />
                     {nextOpenSlot ? (
                       <span>
-                        {openSlots.length} open {openSlots.length === 1 ? 'slot' : 'slots'} · Next:{' '}
-                        {formatSlotWindow(nextOpenSlot.startTime, nextOpenSlot.endTime)}
+                        {openSlots.length} open future {openSlots.length === 1 ? 'slot' : 'slots'} ·
+                        Next: {formatSlotWindow(nextOpenSlot.startTime, nextOpenSlot.endTime)}
                       </span>
                     ) : (
-                      <span>No open slots currently available</span>
+                      <span className="font-semibold text-amber-800">
+                        Fully booked · 0 available future slots
+                      </span>
                     )}
                   </div>
 
@@ -272,9 +307,9 @@ export function SkillMarketplace({
                       className="w-full py-2.5 px-4 rounded-xl bg-[var(--ss-brand-primary)] text-white text-sm font-semibold hover:bg-[var(--ss-brand-primary-hover)] transition cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                     >
                       {openSlots.length === 0
-                        ? 'No Open Slots'
+                        ? 'Fully Booked'
                         : insufficientCredits
-                          ? `Need ${offer.creditCost} Credits (${activeMember.availableCredits} avail)`
+                          ? `Insufficient Credits (Need ${offer.creditCost})`
                           : 'Book Session'}
                     </button>
                   )}

@@ -28,7 +28,7 @@ SkillSwap uses a **clean client-server architecture** designed for hackathon spe
 
 ## 2. Authoritative State & Concurrency Model
 
-Rather than scattering partial credit calculations across multiple tables or frontend state, SkillSwap persists each isolated workspace in a `workspaces` table:
+Each isolated browser workspace is persisted in PostgreSQL:
 
 ```sql
 CREATE TABLE IF NOT EXISTS workspaces (
@@ -42,21 +42,16 @@ CREATE TABLE IF NOT EXISTS workspaces (
 
 ### Transactional Mutation Pipeline
 
-Every mutation (`bookSession`, `cancelBooking`, `completeBooking`, `rateBooking`, `createOffer`, `toggleOfferStatus`, `createSlot`, `deleteSlot`, `resetWorkspace`) runs inside `WorkspaceRepository.mutateWorkspace()`:
+Every mutation (`bookSession`, `cancelBooking`, `completeBooking`, `rateBooking`, `createOffer`, `toggleOfferStatus`, `createSlot`, `deleteSlot`, `resetWorkspace`) runs inside `PostgresWorkspaceRepository.mutateWorkspace()`:
 
 1. Acquire a PostgreSQL client from `pg.Pool` and start a transaction (`BEGIN`).
-2. Ensure the workspace row exists (inserting seeded fictional data on conflict do nothing if new).
-3. Lock the row exclusively for the duration of the transaction: `SELECT version, state FROM workspaces WHERE token = $1 FOR UPDATE`.
+2. Ensure the workspace row exists (`INSERT ... ON CONFLICT DO NOTHING` using seeded relative timestamps).
+3. Lock the workspace row exclusively (`SELECT version, state FROM workspaces WHERE token = $1 FOR UPDATE`).
 4. Parse and validate the persisted snapshot with `WorkspaceStateSchema.parse(row.state)`.
-5. Execute a **pure domain function** (`domain/engine.ts`) that validates invariants and returns a new immutable `WorkspaceState`.
+5. Execute a **pure domain function** (`domain/engine.ts`) that enforces all business rules, updates state immutably, and validates accounting invariants (`assertWorkspaceInvariants`).
 6. Re-validate the output snapshot with `WorkspaceStateSchema.parse(nextState)` and increment `version`.
 7. Persist `UPDATE workspaces SET version = $2, state = $3::jsonb, updated_at = NOW() WHERE token = $1`.
-8. `COMMIT` on success or `ROLLBACK` on any validation/domain/database failure.
-
-This guarantees:
-- **Zero race conditions** (two simultaneous requests attempting to book the same slot serialize on `FOR UPDATE`; the second observes `BOOKED` and fails cleanly with `409 Conflict`).
-- **Atomic escrow consistency** (credits never leak or duplicate between learner and mentor).
-- **100% pure unit-testable domain engine** (zero DB mocks required to test every business invariant in `domain/engine.ts`).
+8. `COMMIT` on success or `ROLLBACK` on any validation, domain, or database error (leaving persisted state unchanged).
 
 ---
 
@@ -66,18 +61,31 @@ Located in `backend/src/domain/`:
 
 | Entity | Key Fields | Core Invariants |
 | --- | --- | --- |
-| `Member` | `id`, `name`, `headline`, `availableCredits`, `escrowCredits`, `skillsOffered`, `skillsWanted` | `availableCredits >= 0`, `escrowCredits >= 0` |
-| `Offer` | `id`, `mentorId`, `title`, `category`, `level`, `durationMinutes`, `creditCost`, `status` | `creditCost` in `[1..5]`, `status` in `ACTIVE \| PAUSED` |
-| `TimeSlot` | `id`, `offerId`, `mentorId`, `startTime`, `endTime`, `status` | `endTime > startTime`, `status` in `OPEN \| BOOKED` |
-| `Booking` | `id`, `offerId`, `slotId`, `mentorId`, `learnerId`, `creditsEscrowed`, `status`, `note` | `learnerId !== mentorId`, transitions only from `CONFIRMED` to `COMPLETED \| CANCELLED` |
-| `LedgerEntry` | `id`, `memberId`, `type`, `amount`, `balanceAfter`, `escrowAfter`, `bookingId`, `description` | Append-only chronological history |
-| `Rating` | `id`, `bookingId`, `mentorId`, `learnerId`, `score`, `comment` | Only for `COMPLETED` bookings, once per `bookingId`, `score` integer `1..5` |
+| `Member` | `id`, `name`, `headline`, `availableCredits`, `escrowCredits`, `skillsOffered`, `skillsWanted` | `availableCredits === 10 + sum(member ledger amounts)` and `>= 0` |
+| `Offer` | `id`, `mentorId`, `mentorName`, `title`, `category`, `level`, `durationMinutes`, `creditCost`, `status` | `durationMinutes` in `{30, 60}`, `creditCost` in `[1..5]`, requires `>= 1` future slot on creation |
+| `TimeSlot` | `id`, `offerId`, `mentorId`, `startTime`, `endTime`, `status` | `endTime - startTime === durationMinutes * 60s`, future-only creation, non-overlapping per mentor |
+| `Booking` | `id`, `offerId`, `slotId`, `mentorId`, `learnerId`, `skillTitle`, `creditCost`, `startTime`, `endTime`, `status`, `note` | `learnerId !== mentorId`, max 3 active `BOOKED` per learner, non-overlapping learner & mentor windows, `BOOKED -> COMPLETED \| CANCELLED` |
+| `LedgerEntry` | `id`, `memberId`, `bookingId`, `type`, `amount`, `balanceAfter`, `escrowAfter`, `description`, `createdAt` | Types: `BOOKING` (`< 0`), `REFUND` (`>= 0`), `EARNING` (`> 0`) |
+| `Rating` | `id`, `bookingId`, `offerId`, `mentorId`, `learnerId`, `score`, `comment` | Learner-only on `COMPLETED` bookings, once per `bookingId`, integer `1..5` |
 
-### Credit Conservation Invariant
-At all times within a workspace:
-$$\sum_{m \in \text{Members}} (m.\text{availableCredits} + m.\text{escrowCredits}) = \text{Initial Seeded Total}$$
-and
-$$\sum_{m \in \text{Members}} m.\text{escrowCredits} = \sum_{b \in \text{Confirmed Bookings}} b.\text{creditsEscrowed}$$
+### Credit Conservation & Cancellation Reserve Design
+
+Each fictional member begins with `10` initial credits (`initialCreditsPerMember = 10`) without redundant seed ledger rows, so every member's balance equals:
+$$\text{balance}(m) = 10 + \sum_{e \in \text{Ledger}(m)} e.\text{amount}$$
+
+Across the entire workspace:
+$$\sum_{m \in \text{Members}} m.\text{availableCredits} + \sum_{b \in \text{BOOKED}} b.\text{creditCost} + \text{cancellationReserve} = |\text{Members}| \times 10$$
+
+**Cancellation & Late Refund Design Assumptions:**
+- Only the booking's learner may cancel a `BOOKED` session (`BOOKED -> CANCELLED`).
+- If server `now` is at least 2 hours (`7,200,000 ms`) before `booking.startTime`, `refund = creditCost` (100%).
+- Otherwise (including if a `BOOKED` session is cancelled less than 2 hours before start or while still `BOOKED` after start), `refund = Math.floor(creditCost / 2)` and the retained remainder (`creditCost - refund`) is credited to an auditable `cancellationReserve` so credits are never destroyed or created.
+- A `REFUND` ledger entry is always appended, even when `refund = 0` (e.g., late cancellation of a 1-credit session).
+- The slot returns to `OPEN`, while past slots remain unbookable and excluded from available future slot counts.
+
+**Session Completion Design:**
+- Only the booking's mentor may mark a `BOOKED` session `COMPLETED`, and only strictly after `booking.startTime` (`now > startTime`).
+- Completion releases held credits to the mentor via an `EARNING` ledger entry (`+creditCost`).
 
 ---
 
@@ -88,19 +96,11 @@ $$\sum_{m \in \text{Members}} m.\text{escrowCredits} = \sum_{b \in \text{Confirm
 | `GET` | `/api/health` | Service health + PostgreSQL `SELECT 1` connectivity check |
 | `GET` | `/api/workspace` | Fetch or auto-initialize isolated workspace snapshot for `x-workspace-token` |
 | `POST` | `/api/workspace/reset` | Reset isolated workspace back to clean seeded demo data |
-| `POST` | `/api/workspace/offers` | Publish a new skill offer as active member |
+| `POST` | `/api/workspace/offers` | Publish a new 30/60m skill offer with at least one future slot |
 | `PATCH` | `/api/workspace/offers/:offerId/status` | Toggle offer `ACTIVE` / `PAUSED` |
-| `POST` | `/api/workspace/offers/:offerId/slots` | Add an open teaching time slot |
+| `POST` | `/api/workspace/offers/:offerId/slots` | Add a non-overlapping future teaching slot |
 | `DELETE` | `/api/workspace/slots/:slotId` | Delete an unbooked `OPEN` time slot |
-| `POST` | `/api/workspace/bookings` | Book an open slot & lock credits in escrow |
-| `POST` | `/api/workspace/bookings/:bookingId/complete` | Complete confirmed booking & release escrow to mentor |
-| `POST` | `/api/workspace/bookings/:bookingId/cancel` | Cancel confirmed booking, refund learner & reopen slot |
+| `POST` | `/api/workspace/bookings` | Book an open future slot (all 5 blocks + mentor conflict check) |
+| `POST` | `/api/workspace/bookings/:bookingId/complete` | Complete started `BOOKED` session & transfer held credits to mentor |
+| `POST` | `/api/workspace/bookings/:bookingId/cancel` | Cancel `BOOKED` session, refund learner per 2h policy, retain remainder in reserve |
 | `POST` | `/api/workspace/bookings/:bookingId/rating` | Rate a completed session (1–5 stars + comment) |
-
----
-
-## 5. Frontend Structure & Design Tokens
-
-- **Design Tokens (`frontend/src/styles/tokens.css`):** Custom CSS properties for surface paper palette, typography, elevation, semantic credit states, and spacing, mapped into Tailwind CSS v4 `@theme`.
-- **Workspace Persistence (`frontend/src/hooks/useWorkspace.ts`):** Generates and stores a cryptographic UUID token in `localStorage` (`skillswap_workspace_token`) and tracks the active demo member (`skillswap_active_member_id`) without altering workspace isolation.
-- **SPA Routing (`frontend/vercel.json`):** Rewrites non-asset browser paths to `/index.html` for seamless client-side navigation.

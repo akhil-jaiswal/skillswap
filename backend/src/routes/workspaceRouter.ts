@@ -7,6 +7,7 @@ import {
   CreateOfferBodySchema,
   CreateSlotBodySchema,
   DeleteSlotQuerySchema,
+  IdParamSchema,
   RateBookingBodySchema,
   ToggleOfferStatusBodySchema
 } from '../validation/schemas.js';
@@ -37,7 +38,7 @@ export function createWorkspaceRouter(workspaceService: WorkspaceService): Route
 
   router.patch('/offers/:offerId/status', async (req, res) => {
     const token = getWorkspaceToken(res);
-    const offerId = String(req.params.offerId);
+    const offerId = IdParamSchema.parse(req.params.offerId);
     const body = ToggleOfferStatusBodySchema.parse(req.body);
     const result = await workspaceService.toggleOfferStatus(token, {
       actorMemberId: body.actorMemberId,
@@ -49,7 +50,7 @@ export function createWorkspaceRouter(workspaceService: WorkspaceService): Route
 
   router.post('/offers/:offerId/slots', async (req, res) => {
     const token = getWorkspaceToken(res);
-    const offerId = String(req.params.offerId);
+    const offerId = IdParamSchema.parse(req.params.offerId);
     const body = CreateSlotBodySchema.parse(req.body);
     const result = await workspaceService.createSlot(token, {
       actorMemberId: body.actorMemberId,
@@ -62,7 +63,7 @@ export function createWorkspaceRouter(workspaceService: WorkspaceService): Route
 
   router.delete('/slots/:slotId', async (req, res) => {
     const token = getWorkspaceToken(res);
-    const slotId = String(req.params.slotId);
+    const slotId = IdParamSchema.parse(req.params.slotId);
     const query = DeleteSlotQuerySchema.parse(req.query);
     const result = await workspaceService.deleteSlot(token, {
       actorMemberId: query.actorMemberId,
@@ -80,7 +81,7 @@ export function createWorkspaceRouter(workspaceService: WorkspaceService): Route
 
   router.post('/bookings/:bookingId/complete', async (req, res) => {
     const token = getWorkspaceToken(res);
-    const bookingId = String(req.params.bookingId);
+    const bookingId = IdParamSchema.parse(req.params.bookingId);
     const body = BookingActorBodySchema.parse(req.body);
     const result = await workspaceService.completeBooking(token, {
       actorMemberId: body.actorMemberId,
@@ -91,7 +92,7 @@ export function createWorkspaceRouter(workspaceService: WorkspaceService): Route
 
   router.post('/bookings/:bookingId/cancel', async (req, res) => {
     const token = getWorkspaceToken(res);
-    const bookingId = String(req.params.bookingId);
+    const bookingId = IdParamSchema.parse(req.params.bookingId);
     const body = BookingActorBodySchema.parse(req.body);
     const result = await workspaceService.cancelBooking(token, {
       actorMemberId: body.actorMemberId,
@@ -102,7 +103,7 @@ export function createWorkspaceRouter(workspaceService: WorkspaceService): Route
 
   router.post('/bookings/:bookingId/rating', async (req, res) => {
     const token = getWorkspaceToken(res);
-    const bookingId = String(req.params.bookingId);
+    const bookingId = IdParamSchema.parse(req.params.bookingId);
     const body = RateBookingBodySchema.parse(req.body);
     const result = await workspaceService.rateBooking(token, {
       learnerId: body.learnerId,

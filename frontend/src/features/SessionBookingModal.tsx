@@ -2,7 +2,7 @@ import { AnimatePresence, motion } from 'framer-motion';
 import { CalendarCheck2, Clock, Coins, ShieldCheck, X } from 'lucide-react';
 import { useEffect, useState, type FormEvent } from 'react';
 import type { BookSessionPayload, Member, Offer, WorkspaceState } from '../types/skillswap.ts';
-import { formatSlotWindow, getMemberName } from './formatters.ts';
+import { formatSlotWindow, getOpenFutureSlots } from './formatters.ts';
 
 interface SessionBookingModalProps {
   offer: Offer | null;
@@ -21,18 +21,14 @@ export function SessionBookingModal({
   onClose,
   onConfirmBooking
 }: SessionBookingModalProps) {
-  const openSlots = offer
-    ? workspace.slots.filter((slot) => slot.offerId === offer.id && slot.status === 'OPEN')
-    : [];
+  const openSlots = offer ? getOpenFutureSlots(workspace.slots, offer.id) : [];
 
   const [selectedSlotId, setSelectedSlotId] = useState<string>('');
   const [note, setNote] = useState<string>('');
 
   useEffect(() => {
     if (offer) {
-      const firstOpen = workspace.slots.find(
-        (slot) => slot.offerId === offer.id && slot.status === 'OPEN'
-      );
+      const firstOpen = getOpenFutureSlots(workspace.slots, offer.id)[0];
       setSelectedSlotId(firstOpen?.id ?? '');
       setNote('');
     }
@@ -90,7 +86,7 @@ export function SessionBookingModal({
             <form onSubmit={handleSubmit} className="p-6 space-y-5">
               <div className="flex flex-wrap items-center justify-between gap-2 text-sm text-[var(--ss-ink-secondary)]">
                 <span>
-                  Mentor: <strong>{getMemberName(workspace.members, offer.mentorId)}</strong>
+                  Mentor: <strong>{offer.mentorName}</strong>
                 </span>
                 <span className="inline-flex items-center gap-1.5">
                   <Clock className="w-4 h-4" />
@@ -98,16 +94,16 @@ export function SessionBookingModal({
                 </span>
                 <span className="inline-flex items-center gap-1.5 font-bold text-[var(--ss-credit-gold)]">
                   <Coins className="w-4 h-4" />
-                  {offer.creditCost} credits
+                  {offer.creditCost} {offer.creditCost === 1 ? 'credit' : 'credits'}
                 </span>
               </div>
 
               {/* Slot Picker */}
               <div className="space-y-2">
-                <label className="block text-sm font-semibold">Select an Open Time Slot</label>
+                <label className="block text-sm font-semibold">Select an Open Future Slot</label>
                 {openSlots.length === 0 ? (
                   <p className="text-sm text-red-700 bg-red-50 border border-red-200 rounded-xl p-3">
-                    No open time slots remain for this offer.
+                    No open future time slots remain for this offer.
                   </p>
                 ) : (
                   <div className="space-y-2 max-h-48 overflow-y-auto pr-1">
@@ -167,7 +163,7 @@ export function SessionBookingModal({
                   <span className="font-semibold">{activeMember.availableCredits} credits</span>
                 </div>
                 <div className="flex justify-between tabular-nums">
-                  <span className="text-[var(--ss-ink-secondary)]">Locked in Escrow on Confirm</span>
+                  <span className="text-[var(--ss-ink-secondary)]">Held on Booking</span>
                   <span className="font-semibold text-[var(--ss-credit-gold)]">
                     -{offer.creditCost} credits
                   </span>
@@ -178,6 +174,10 @@ export function SessionBookingModal({
                     {activeMember.availableCredits - offer.creditCost} credits
                   </span>
                 </div>
+                <p className="text-xs text-[var(--ss-ink-muted)] pt-1">
+                  Cancel ≥ 2h before start for a 100% refund; later cancellations refund 50%
+                  (rounded down).
+                </p>
               </div>
 
               <div className="flex items-center justify-end gap-3 pt-1">

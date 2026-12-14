@@ -1,14 +1,25 @@
-import { CalendarPlus, GraduationCap, PauseCircle, PlayCircle, Plus, Trash2 } from 'lucide-react';
-import { useState, type FormEvent } from 'react';
+import {
+  CalendarCheck,
+  CalendarPlus,
+  CheckCircle2,
+  Coins,
+  GraduationCap,
+  PauseCircle,
+  PlayCircle,
+  Plus,
+  Trash2
+} from 'lucide-react';
+import { useMemo, useState, type FormEvent } from 'react';
 import type {
   CreateOfferPayload,
   CreateSlotPayload,
   Member,
+  OfferDurationMinutes,
   OfferStatus,
   SkillLevel,
   WorkspaceState
 } from '../types/skillswap.ts';
-import { formatSlotWindow } from './formatters.ts';
+import { formatSlotWindow, getMemberName } from './formatters.ts';
 
 interface MentorDeskProps {
   workspace: WorkspaceState;
@@ -18,13 +29,14 @@ interface MentorDeskProps {
   onToggleOfferStatus: (offerId: string, status: OfferStatus) => Promise<boolean>;
   onCreateSlot: (offerId: string, payload: CreateSlotPayload) => Promise<boolean>;
   onDeleteSlot: (slotId: string) => Promise<boolean>;
+  onCompleteBooking: (bookingId: string) => Promise<boolean>;
 }
 
-function defaultSlotLocalInput(): string {
-  const tomorrow = new Date(Date.now() + 24 * 3600 * 1000);
-  tomorrow.setMinutes(0, 0, 0);
+function defaultSlotLocalInput(hoursAhead = 24): string {
+  const target = new Date(Date.now() + hoursAhead * 3600 * 1000);
+  target.setMinutes(0, 0, 0);
   const pad = (n: number) => String(n).padStart(2, '0');
-  return `${tomorrow.getFullYear()}-${pad(tomorrow.getMonth() + 1)}-${pad(tomorrow.getDate())}T${pad(tomorrow.getHours())}:00`;
+  return `${target.getFullYear()}-${pad(target.getMonth() + 1)}-${pad(target.getDate())}T${pad(target.getHours())}:00`;
 }
 
 export function MentorDesk({
@@ -34,18 +46,29 @@ export function MentorDesk({
   onCreateOffer,
   onToggleOfferStatus,
   onCreateSlot,
-  onDeleteSlot
+  onDeleteSlot,
+  onCompleteBooking
 }: MentorDeskProps) {
   const myOffers = workspace.offers.filter((offer) => offer.mentorId === activeMember.id);
 
+  // Mentor bookings sorted by start time ascending
+  const mentorBookings = useMemo(() => {
+    return workspace.bookings
+      .filter((booking) => booking.mentorId === activeMember.id)
+      .sort((a, b) => Date.parse(a.startTime) - Date.parse(b.startTime));
+  }, [activeMember.id, workspace.bookings]);
+
   // Create Offer form state
   const [title, setTitle] = useState('');
-  const [category, setCategory] = useState('Engineering');
+  const [category, setCategory] = useState('Programming');
   const [level, setLevel] = useState<SkillLevel>('Intermediate');
-  const [durationMinutes, setDurationMinutes] = useState(45);
-  const [creditCost, setCreditCost] = useState(1);
+  const [durationMinutes, setDurationMinutes] = useState<OfferDurationMinutes>(60);
+  const [creditCost, setCreditCost] = useState(2);
   const [tagsText, setTagsText] = useState('Peer Review, Live Coding');
   const [description, setDescription] = useState('');
+  const [initialSlotInputs, setInitialSlotInputs] = useState<string[]>([
+    defaultSlotLocalInput(26)
+  ]);
 
   // Per-offer new slot datetime state
   const [slotStartByOffer, setSlotStartByOffer] = useState<Record<string, string>>({});
@@ -57,6 +80,14 @@ export function MentorDesk({
       .map((t) => t.trim())
       .filter(Boolean);
 
+    const initialSlots = initialSlotInputs
+      .map((localValue) => {
+        const parsed = new Date(localValue);
+        if (Number.isNaN(parsed.getTime())) return null;
+        return { startTime: parsed.toISOString() };
+      })
+      .filter((item): item is { startTime: string } => item !== null);
+
     const ok = await onCreateOffer({
       mentorId: activeMember.id,
       title,
@@ -65,27 +96,29 @@ export function MentorDesk({
       description,
       durationMinutes,
       creditCost,
-      tags
+      tags,
+      initialSlots
     });
 
     if (ok) {
       setTitle('');
       setDescription('');
+      setInitialSlotInputs([defaultSlotLocalInput(26)]);
     }
   };
 
-  const handleAddSlot = async (offerId: string, offerDurationMinutes: number) => {
-    const localInput = slotStartByOffer[offerId] || defaultSlotLocalInput();
+  const handleAddSlot = async (offerId: string) => {
+    const localInput = slotStartByOffer[offerId] || defaultSlotLocalInput(24);
     const startDate = new Date(localInput);
     if (Number.isNaN(startDate.getTime())) return;
-    const endDate = new Date(startDate.getTime() + offerDurationMinutes * 60 * 1000);
 
     await onCreateSlot(offerId, {
       actorMemberId: activeMember.id,
-      startTime: startDate.toISOString(),
-      endTime: endDate.toISOString()
+      startTime: startDate.toISOString()
     });
   };
+
+  const nowMs = Date.now();
 
   return (
     <section aria-labelledby="mentor-desk-heading" className="space-y-6">
@@ -98,9 +131,79 @@ export function MentorDesk({
           Teach as {activeMember.name} & Earn Time Credits
         </h1>
         <p className="text-sm text-[var(--ss-ink-secondary)]">
-          Publish peer mentoring offers and open time slots. Any member can teach skills and earn
-          time credits from completed sessions.
+          Publish 30- or 60-minute skill offers (1–5 credits) with at least one future time slot,
+          manage upcoming learner bookings, and complete started sessions to earn credits.
         </p>
+      </div>
+
+      {/* Bookings on Selected Mentor's Offers (Sorted by Start Time) */}
+      <div className="rounded-2xl bg-[var(--ss-bg-surface)] border border-[var(--ss-border-subtle)] p-6 shadow-[var(--ss-shadow-card)] space-y-4">
+        <div className="flex items-center justify-between">
+          <h2 className="text-lg font-bold flex items-center gap-2">
+            <CalendarCheck className="w-5 h-5 text-[var(--ss-brand-primary)]" />
+            <span>Bookings on Your Offers ({mentorBookings.length})</span>
+          </h2>
+          <span className="text-xs text-[var(--ss-ink-muted)]">Sorted by start time</span>
+        </div>
+
+        {mentorBookings.length === 0 ? (
+          <p className="text-sm text-[var(--ss-ink-secondary)]">
+            No learners have booked {activeMember.name}&apos;s offers yet.
+          </p>
+        ) : (
+          <div className="space-y-3">
+            {mentorBookings.map((booking) => {
+              const learnerName = getMemberName(workspace.members, booking.learnerId);
+              const hasStarted = nowMs > Date.parse(booking.startTime);
+              return (
+                <div
+                  key={booking.id}
+                  className="rounded-xl bg-[var(--ss-bg-muted)] border border-[var(--ss-border-subtle)] p-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3"
+                >
+                  <div className="space-y-1">
+                    <div className="flex flex-wrap items-center gap-2 text-xs">
+                      <span className="font-bold px-2 py-0.5 rounded-full bg-white border border-[var(--ss-border-subtle)]">
+                        {booking.status}
+                      </span>
+                      <span className="inline-flex items-center gap-1 font-bold text-[var(--ss-credit-gold)]">
+                        <Coins className="w-3.5 h-3.5" />
+                        {booking.creditCost} credits
+                      </span>
+                      {booking.status === 'BOOKED' && (
+                        <span
+                          className={`font-semibold px-2 py-0.5 rounded-full ${
+                            hasStarted
+                              ? 'bg-emerald-100 text-emerald-800'
+                              : 'bg-amber-100 text-amber-800'
+                          }`}
+                        >
+                          {hasStarted ? 'Started — Ready to Complete' : 'Upcoming'}
+                        </span>
+                      )}
+                    </div>
+                    <div className="font-bold text-sm">{booking.skillTitle}</div>
+                    <div className="text-xs text-[var(--ss-ink-secondary)]">
+                      Learner: <strong>{learnerName}</strong> ·{' '}
+                      {formatSlotWindow(booking.startTime, booking.endTime)}
+                    </div>
+                  </div>
+
+                  {booking.status === 'BOOKED' && (
+                    <button
+                      type="button"
+                      disabled={mutating}
+                      onClick={() => void onCompleteBooking(booking.id)}
+                      className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-700 text-white text-xs sm:text-sm font-semibold hover:bg-emerald-800 transition cursor-pointer disabled:opacity-50 shrink-0"
+                    >
+                      <CheckCircle2 className="w-4 h-4" />
+                      <span>Complete & Earn {booking.creditCost} cr</span>
+                    </button>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        )}
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
@@ -122,11 +225,11 @@ export function MentorDesk({
               id="offer-title"
               type="text"
               required
-              minLength={4}
+              minLength={3}
               maxLength={120}
               value={title}
               onChange={(e) => setTitle(e.target.value)}
-              placeholder="e.g. TypeScript Generics & API Error Modeling"
+              placeholder="e.g. TypeScript API Contracts & Zod"
               className="w-full rounded-xl border border-[var(--ss-border-subtle)] bg-[var(--ss-bg-canvas)] px-3.5 py-2 text-sm"
             />
           </div>
@@ -166,18 +269,18 @@ export function MentorDesk({
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-1">
               <label htmlFor="offer-duration" className="block text-xs font-semibold uppercase">
-                Duration (min)
+                Duration
               </label>
               <select
                 id="offer-duration"
                 value={durationMinutes}
-                onChange={(e) => setDurationMinutes(Number(e.target.value))}
+                onChange={(e) =>
+                  setDurationMinutes(Number(e.target.value) as OfferDurationMinutes)
+                }
                 className="w-full rounded-xl border border-[var(--ss-border-subtle)] bg-[var(--ss-bg-canvas)] px-3 py-2 text-sm"
               >
                 <option value={30}>30 minutes</option>
-                <option value={45}>45 minutes</option>
                 <option value={60}>60 minutes</option>
-                <option value={90}>90 minutes</option>
               </select>
             </div>
 
@@ -195,6 +298,56 @@ export function MentorDesk({
                 onChange={(e) => setCreditCost(Number(e.target.value))}
                 className="w-full rounded-xl border border-[var(--ss-border-subtle)] bg-[var(--ss-bg-canvas)] px-3 py-2 text-sm tabular-nums"
               />
+            </div>
+          </div>
+
+          <div className="space-y-2">
+            <div className="flex items-center justify-between">
+              <label className="block text-xs font-semibold uppercase">
+                Initial Future Slots (At least 1 required)
+              </label>
+              <button
+                type="button"
+                onClick={() =>
+                  setInitialSlotInputs((prev) => [
+                    ...prev,
+                    defaultSlotLocalInput(26 + prev.length * 2)
+                  ])
+                }
+                className="text-xs font-semibold text-[var(--ss-brand-primary)] hover:underline cursor-pointer"
+              >
+                + Add Slot
+              </button>
+            </div>
+            <div className="space-y-2">
+              {initialSlotInputs.map((slotVal, idx) => (
+                <div key={idx} className="flex items-center gap-2">
+                  <input
+                    type="datetime-local"
+                    required
+                    aria-label={`Initial future slot ${idx + 1}`}
+                    value={slotVal}
+                    onChange={(e) =>
+                      setInitialSlotInputs((prev) =>
+                        prev.map((v, i) => (i === idx ? e.target.value : v))
+                      )
+                    }
+                    className="flex-1 rounded-xl border border-[var(--ss-border-subtle)] bg-[var(--ss-bg-canvas)] px-3 py-1.5 text-xs sm:text-sm"
+                  />
+                  {initialSlotInputs.length > 1 && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setInitialSlotInputs((prev) => prev.filter((_, i) => i !== idx))
+                      }
+                      aria-label="Remove initial slot"
+                      className="p-1.5 text-red-700 hover:bg-red-50 rounded-lg cursor-pointer"
+                    >
+                      <Trash2 className="w-4 h-4" />
+                    </button>
+                  )}
+                </div>
+              ))}
             </div>
           </div>
 
@@ -249,7 +402,7 @@ export function MentorDesk({
           ) : (
             myOffers.map((offer) => {
               const offerSlots = workspace.slots.filter((slot) => slot.offerId === offer.id);
-              const inputValue = slotStartByOffer[offer.id] ?? defaultSlotLocalInput();
+              const inputValue = slotStartByOffer[offer.id] ?? defaultSlotLocalInput(24);
 
               return (
                 <article
@@ -308,7 +461,7 @@ export function MentorDesk({
 
                     {offerSlots.length === 0 ? (
                       <p className="text-xs text-[var(--ss-ink-secondary)]">
-                        No slots yet. Add an open slot below so learners can book.
+                        No slots yet. Add an open future slot below so learners can book.
                       </p>
                     ) : (
                       <div className="space-y-1.5">
@@ -362,7 +515,7 @@ export function MentorDesk({
                       <button
                         type="button"
                         disabled={mutating}
-                        onClick={() => void handleAddSlot(offer.id, offer.durationMinutes)}
+                        onClick={() => void handleAddSlot(offer.id)}
                         className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-[var(--ss-ink-primary)] text-white text-xs font-semibold hover:bg-slate-800 transition cursor-pointer disabled:opacity-50"
                       >
                         <CalendarPlus className="w-3.5 h-3.5" />

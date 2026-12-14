@@ -124,6 +124,7 @@ export function SkillSwapPage() {
               onToggleOfferStatus={toggleOfferStatus}
               onCreateSlot={createSlot}
               onDeleteSlot={deleteSlot}
+              onCompleteBooking={completeBooking}
             />
           )}
 

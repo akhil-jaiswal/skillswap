@@ -1,43 +1,55 @@
 # SkillSwap — Test Matrix
 
-This matrix defines verification coverage across domain unit tests, API integration tests, and UI end-to-end tests.
+This matrix records implemented verification coverage across domain unit tests, API/validation tests, real PostgreSQL integration & concurrency tests, and Playwright end-to-end smoke tests.
 
 ---
 
-## 1. Domain Engine Unit Tests (Vitest — `backend/src/tests/domain.test.ts`)
+## 1. Domain Engine Unit Tests (`backend/src/tests/domain.test.ts`)
 
-| ID | Scenario | Expected Outcome | Status |
-| --- | --- | --- | --- |
-| `DOM-01` | Seed workspace creation | Creates 4 fictional members, initial seed ledger entries, offers, open slots, and balanced credit invariants | Planned / Implemented in Phase 1 |
-| `DOM-02` | Book an open slot with sufficient credits | Moves `creditCost` from learner `availableCredits` to `escrowCredits`, sets slot `BOOKED`, creates `CONFIRMED` booking + `BOOKING_ESCROW` ledger entry | Planned / Implemented in Phase 1 |
-| `DOM-03` | Prevent self-booking | Throws `DomainError (SELF_BOOKING_FORBIDDEN)` when `learnerId === offer.mentorId` | Planned / Implemented in Phase 1 |
-| `DOM-04` | Prevent double-booking of already booked slot | Throws `DomainError (SLOT_NOT_OPEN)` on second attempt | Planned / Implemented in Phase 1 |
-| `DOM-05` | Prevent booking with insufficient credits | Throws `DomainError (INSUFFICIENT_CREDITS)` when `availableCredits < creditCost` | Planned / Implemented in Phase 1 |
-| `DOM-06` | Complete confirmed booking | Decrements learner `escrowCredits`, increments mentor `availableCredits`, marks `COMPLETED`, logs `BOOKING_RELEASE` & `MENTOR_EARNING`, preserves total workspace credits | Planned / Implemented in Phase 1 |
-| `DOM-07` | Prevent duplicate booking completion | Throws `DomainError (INVALID_BOOKING_TRANSITION)` on second completion attempt | Planned / Implemented in Phase 1 |
-| `DOM-08` | Cancel confirmed booking | Refunds `creditsEscrowed` to learner `availableCredits`, marks booking `CANCELLED`, reopens slot (`OPEN`), logs `BOOKING_REFUND` | Planned / Implemented in Phase 1 |
-| `DOM-09` | Rate completed booking | Stores 1–5 star rating by learner; rejects non-completed booking, non-learner actor, and duplicate rating | Planned / Implemented in Phase 1 |
-| `DOM-10` | Mentor Desk offer & slot lifecycle | Creates offer, toggles `ACTIVE`/`PAUSED`, adds open slot, deletes `OPEN` slot, blocks deleting `BOOKED` slot | Planned / Implemented in Phase 1 |
-
----
-
-## 2. API & Persistence Tests (PostgreSQL + Express)
-
-| ID | Scenario | Expected Outcome | Phase |
-| --- | --- | --- | --- |
-| `API-01` | `GET /api/health` | Returns `200 OK` with `{ status: "ok", database: "connected" }` when PostgreSQL is reachable | Phase 1 / Live DB |
-| `API-02` | Workspace auto-bootstrap via `GET /api/workspace` | Missing token returns `400`; valid UUID creates isolated seeded workspace on first request and returns identical state on reload | Phase 1 / Live DB |
-| `API-03` | Concurrent double-booking protection | Two parallel `POST /api/workspace/bookings` for same slot -> one `201 Created`, one `409 Conflict` via `SELECT ... FOR UPDATE` | Phase 2 |
-| `API-04` | Validation error handling | Malformed payloads return `400` with structured Zod field errors | Phase 1 / Phase 2 |
+| ID | Scenario | Expected Outcome |
+| --- | --- | --- |
+| `DOM-01` | Seed workspace structure | 6 fictional members (60 issued credits), 18 offers (costs 1–5, durations 30/60m), fully booked offer, invariant pass |
+| `ST-01` | Book 3 credits with balance 10 | Learner balance becomes 7, held 3, `BOOKING` `-3` ledger entry, slot `BOOKED`, mentor not yet credited |
+| `ST-02` | Book 5 credits with balance 4 | Rejected with `INSUFFICIENT_CREDITS` (409) |
+| `ST-03` | Self-booking | Rejected with `SELF_BOOKING_FORBIDDEN` (400) |
+| `ST-04` | Occupied slot booking | Rejected with `SLOT_NOT_OPEN` (409) |
+| `ST-05` | Fourth active booking | Rejected with `MAX_ACTIVE_BOOKINGS_REACHED` (409) after 3 active `BOOKED` sessions |
+| `ST-06` & `B-08` | Overlapping vs adjacent booking | Overlapping window rejected (`TIME_SLOT_OVERLAP`); adjacent `endA === startB` succeeds |
+| `B-09` | Conflicting mentor commitment | Rejects slot/booking when mentor is already booked as mentor or learner (`MENTOR_TIME_CONFLICT`) |
+| `ST-07`, `ST-08`, `B-01..03`, `B-06`, `B-12` | Cancellation rules & boundaries | >= 2h (including exact `=== 2h`) -> full refund; `< 2h` (including `2h - 1ms`) -> `Math.floor(cost / 2)` + reserve; cost 1 late -> `REFUND: 0` recorded; duplicate & non-learner cancel rejected |
+| `ST-09..11`, `B-05`, `B-13` | Completion rules & boundaries | Cancel completed rejected; complete before or at start rejected (`SESSION_NOT_STARTED`); non-mentor complete rejected; post-start complete credits mentor via `EARNING`; duplicate complete rejected |
+| `ST-12` & `B-04` | Rating rules | Rejects 0, 6, 3.5, wrong learner, and duplicate rating; dynamically recomputes offer average |
+| `ST-13` & `B-07` | Mentor Desk & past slots | Offer without slots rejected; past slot creation/booking rejected; released past slot stays unavailable |
 
 ---
 
-## 3. End-to-End Browser Tests (Playwright)
+## 2. Express API & Validation Tests (`backend/src/tests/api.test.ts`)
 
-| ID | Scenario | Viewport | Phase |
-| --- | --- | --- | --- |
-| `E2E-01` | `"Roll No: 2601010023"` visible at top of landing page without opening menu/footer | Desktop (1280x800) & Mobile (390x844) | Phase 2 / 3 |
-| `E2E-02` | Workspace token generated in `localStorage`, persists across reload, shared across member switch | Desktop | Phase 2 / 3 |
-| `E2E-03` | Full peer loop: Member A books Member B's offer -> switch to Member B -> complete session -> switch to Member A -> rate session | Desktop | Phase 2 / 3 |
-| `E2E-04` | Booking cancellation refunds credits and reopens slot in Skill Marketplace | Desktop | Phase 2 / 3 |
-| `E2E-05` | Mentor Desk offer creation & slot publishing reflects immediately in Marketplace | Mobile & Desktop | Phase 2 / 3 |
+| ID | Scenario | Expected Outcome |
+| --- | --- | --- |
+| `API-01` | `parseEnv` validation | Parses valid env vars and rejects invalid `DATABASE_URL` |
+| `API-02` | `GET /api/health` | Returns `200` when connected (`rollNo: "2601010023"`) and `503` when DB check fails |
+| `API-03` | Token isolation & HTTP lifecycle | Missing token -> `400`; token A booking/completion isolated from token B |
+| `API-04` | Offer creation validation | Missing `initialSlots` or invalid duration `45` -> `400 VALIDATION_ERROR` |
+
+---
+
+## 3. PostgreSQL Integration & Concurrency Tests (`backend/src/tests/postgres.integration.test.ts`)
+
+| ID | Scenario | Expected Outcome |
+| --- | --- | --- |
+| `PG-01` | Live Express `/api/health` against PostgreSQL | Returns `200`, `database: "connected"`, `schemaReady: true` |
+| `PG-02` / `ST-14` | Persistence across pool/server restart | Brand new `Pool` & `PostgresWorkspaceRepository` loads committed state & version |
+| `PG-03` | Rollback on failed domain mutation | Rejected mutation leaves PostgreSQL `version` and `state` unchanged |
+| `PG-04` | Concurrent booking of same slot | `Promise.allSettled` yields 1 success + 1 `SLOT_NOT_OPEN` via `SELECT ... FOR UPDATE` |
+| `PG-05` | Concurrent credit overspending | Parallel bookings exceeding 10 credits yield 2 successes + 1 `INSUFFICIENT_CREDITS`; balance `>= 0` |
+| `PG-06` | Isolation & full cancel/complete/rate cycle | Separate workspace tokens remain isolated; accounting invariants hold |
+
+---
+
+## 4. Playwright End-to-End Smoke Suite (`frontend/tests/e2e/skillswap.spec.ts`)
+
+| ID | Scenario | Viewport |
+| --- | --- | --- |
+| `E2E-01` | `"Roll No: 2601010023"` visible at top without opening menu/footer | Desktop (1280x800) & Mobile (390x844) |
+| `E2E-02..05` | Marketplace search + booking -> Wallet debit -> Page reload persistence -> Cancel refund -> Mentor Desk completion -> Learner rating -> Marketplace average rating update | Desktop (1280x800) |

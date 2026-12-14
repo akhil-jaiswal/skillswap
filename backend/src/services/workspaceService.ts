@@ -32,7 +32,10 @@ export interface WorkspaceMutationResponse<TItem> {
 }
 
 export class WorkspaceService {
-  constructor(private readonly store: WorkspaceStore) {}
+  constructor(
+    private readonly store: WorkspaceStore,
+    private readonly nowProvider: () => Date = () => new Date()
+  ) {}
 
   getWorkspace(workspaceToken: string): Promise<PersistedWorkspace> {
     return this.store.getOrCreateWorkspace(workspaceToken);
@@ -47,7 +50,7 @@ export class WorkspaceService {
     input: CreateOfferInput
   ): Promise<WorkspaceMutationResponse<Offer>> {
     const updated = await this.store.mutateWorkspace(workspaceToken, (state) => {
-      const next = createOffer(state, input);
+      const next = createOffer(state, input, this.nowProvider());
       return { state: next.state, result: next.offer };
     });
     return { version: updated.version, state: updated.state, item: updated.result };
@@ -58,7 +61,7 @@ export class WorkspaceService {
     input: ToggleOfferStatusInput
   ): Promise<WorkspaceMutationResponse<Offer>> {
     const updated = await this.store.mutateWorkspace(workspaceToken, (state) => {
-      const next = toggleOfferStatus(state, input);
+      const next = toggleOfferStatus(state, input, this.nowProvider());
       return { state: next.state, result: next.offer };
     });
     return { version: updated.version, state: updated.state, item: updated.result };
@@ -69,7 +72,7 @@ export class WorkspaceService {
     input: CreateSlotInput
   ): Promise<WorkspaceMutationResponse<TimeSlot>> {
     const updated = await this.store.mutateWorkspace(workspaceToken, (state) => {
-      const next = createSlot(state, input);
+      const next = createSlot(state, input, this.nowProvider());
       return { state: next.state, result: next.slot };
     });
     return { version: updated.version, state: updated.state, item: updated.result };
@@ -80,7 +83,7 @@ export class WorkspaceService {
     input: DeleteSlotInput
   ): Promise<PersistedWorkspace> {
     const updated = await this.store.mutateWorkspace(workspaceToken, (state) => ({
-      state: deleteSlot(state, input),
+      state: deleteSlot(state, input, this.nowProvider()),
       result: null
     }));
     return { version: updated.version, state: updated.state };
@@ -91,7 +94,7 @@ export class WorkspaceService {
     input: BookSessionInput
   ): Promise<WorkspaceMutationResponse<Booking>> {
     const updated = await this.store.mutateWorkspace(workspaceToken, (state) => {
-      const next = bookSession(state, input);
+      const next = bookSession(state, input, this.nowProvider());
       return { state: next.state, result: next.booking };
     });
     return { version: updated.version, state: updated.state, item: updated.result };
@@ -102,7 +105,7 @@ export class WorkspaceService {
     input: CompleteBookingInput
   ): Promise<WorkspaceMutationResponse<Booking>> {
     const updated = await this.store.mutateWorkspace(workspaceToken, (state) => {
-      const next = completeBooking(state, input);
+      const next = completeBooking(state, input, this.nowProvider());
       return { state: next.state, result: next.booking };
     });
     return { version: updated.version, state: updated.state, item: updated.result };
@@ -111,10 +114,13 @@ export class WorkspaceService {
   async cancelBooking(
     workspaceToken: string,
     input: CancelBookingInput
-  ): Promise<WorkspaceMutationResponse<Booking>> {
+  ): Promise<WorkspaceMutationResponse<Booking & { refundAmount: number }>> {
     const updated = await this.store.mutateWorkspace(workspaceToken, (state) => {
-      const next = cancelBooking(state, input);
-      return { state: next.state, result: next.booking };
+      const next = cancelBooking(state, input, this.nowProvider());
+      return {
+        state: next.state,
+        result: { ...next.booking, refundAmount: next.refundAmount }
+      };
     });
     return { version: updated.version, state: updated.state, item: updated.result };
   }
@@ -124,7 +130,7 @@ export class WorkspaceService {
     input: RateBookingInput
   ): Promise<WorkspaceMutationResponse<Rating>> {
     const updated = await this.store.mutateWorkspace(workspaceToken, (state) => {
-      const next = rateBooking(state, input);
+      const next = rateBooking(state, input, this.nowProvider());
       return { state: next.state, result: next.rating };
     });
     return { version: updated.version, state: updated.state, item: updated.result };

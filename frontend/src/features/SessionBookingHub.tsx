@@ -1,7 +1,7 @@
 import { CalendarClock, Coins, ShieldCheck } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import type { BookSessionPayload, Member, WorkspaceState } from '../types/skillswap.ts';
-import { formatSlotWindow, getMemberName } from './formatters.ts';
+import { formatSlotWindow, getOpenFutureSlots } from './formatters.ts';
 
 interface SessionBookingHubProps {
   workspace: WorkspaceState;
@@ -18,11 +18,12 @@ export function SessionBookingHub({
   onConfirmBooking,
   onNavigateToSessions
 }: SessionBookingHubProps) {
+  const nowMs = Date.now();
   const bookableOffers = workspace.offers.filter(
     (offer) =>
       offer.status === 'ACTIVE' &&
       offer.mentorId !== activeMember.id &&
-      workspace.slots.some((slot) => slot.offerId === offer.id && slot.status === 'OPEN')
+      getOpenFutureSlots(workspace.slots, offer.id, nowMs).length > 0
   );
 
   const [selectedOfferId, setSelectedOfferId] = useState<string>(bookableOffers[0]?.id ?? '');
@@ -30,7 +31,7 @@ export function SessionBookingHub({
     bookableOffers.find((o) => o.id === selectedOfferId) ?? bookableOffers[0] ?? null;
 
   const openSlotsForOffer = selectedOffer
-    ? workspace.slots.filter((s) => s.offerId === selectedOffer.id && s.status === 'OPEN')
+    ? getOpenFutureSlots(workspace.slots, selectedOffer.id, nowMs)
     : [];
 
   const [selectedSlotId, setSelectedSlotId] = useState<string>(openSlotsForOffer[0]?.id ?? '');
@@ -67,13 +68,13 @@ export function SessionBookingHub({
         </h1>
         <p className="text-sm text-[var(--ss-ink-secondary)]">
           Booking as <strong>{activeMember.name}</strong> ({activeMember.availableCredits}{' '}
-          available credits). Credits are held safely in escrow and released only when completed.
+          available credits). Max 3 active bookings and no overlapping time windows permitted.
         </p>
       </div>
 
       {bookableOffers.length === 0 ? (
         <div className="rounded-2xl bg-[var(--ss-bg-surface)] border border-dashed border-[var(--ss-border-strong)] p-10 text-center space-y-2">
-          <p className="font-semibold">No peer offers currently have open slots.</p>
+          <p className="font-semibold">No peer offers currently have open future slots.</p>
           <p className="text-sm text-[var(--ss-ink-secondary)]">
             Switch members or add open slots from Mentor Desk to test booking flows.
           </p>
@@ -96,8 +97,8 @@ export function SessionBookingHub({
               >
                 {bookableOffers.map((offer) => (
                   <option key={offer.id} value={offer.id}>
-                    {offer.title} — {getMemberName(workspace.members, offer.mentorId)} (
-                    {offer.creditCost} cr · {offer.durationMinutes}m)
+                    {offer.title} — {offer.mentorName} ({offer.creditCost} cr ·{' '}
+                    {offer.durationMinutes}m)
                   </option>
                 ))}
               </select>
@@ -105,7 +106,7 @@ export function SessionBookingHub({
 
             {selectedOffer && (
               <div className="space-y-2">
-                <label className="block text-sm font-semibold">2. Choose an Open Time Slot</label>
+                <label className="block text-sm font-semibold">2. Choose an Open Future Slot</label>
                 <div className="space-y-2">
                   {openSlotsForOffer.map((slot) => (
                     <label
@@ -160,9 +161,7 @@ export function SessionBookingHub({
               <div className="space-y-2 text-sm">
                 <div className="flex justify-between">
                   <span className="text-[var(--ss-ink-secondary)]">Mentor</span>
-                  <span className="font-semibold">
-                    {getMemberName(workspace.members, selectedOffer.mentorId)}
-                  </span>
+                  <span className="font-semibold">{selectedOffer.mentorName}</span>
                 </div>
                 <div className="flex justify-between tabular-nums">
                   <span className="text-[var(--ss-ink-secondary)]">Session Cost</span>

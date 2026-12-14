@@ -10,7 +10,9 @@
     "start": "node dist/index.js",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "db:migrate": "tsx src/db/migrate.ts",
-    "test": "vitest run",
+    "test": "vitest run src/tests/domain.test.ts src/tests/api.test.ts",
+    "test:pg": "vitest run src/tests/postgres.integration.test.ts",
+    "test:all": "vitest run",
     "test:watch": "vitest"
   },
   "dependencies": {

@@ -4,14 +4,11 @@ export type OfferStatus = 'ACTIVE' | 'PAUSED';
 
 export type SlotStatus = 'OPEN' | 'BOOKED';
 
-export type BookingStatus = 'CONFIRMED' | 'COMPLETED' | 'CANCELLED';
+export type BookingStatus = 'BOOKED' | 'COMPLETED' | 'CANCELLED';
 
-export type LedgerEntryType =
-  | 'SEED_GRANT'
-  | 'BOOKING_ESCROW'
-  | 'BOOKING_RELEASE'
-  | 'BOOKING_REFUND'
-  | 'MENTOR_EARNING';
+export type LedgerEntryType = 'BOOKING' | 'REFUND' | 'EARNING';
+
+export type OfferDurationMinutes = 30 | 60;
 
 export interface Member {
   id: string;
@@ -28,11 +25,12 @@ export interface Member {
 export interface Offer {
   id: string;
   mentorId: string;
+  mentorName: string;
   title: string;
   category: string;
   level: SkillLevel;
   description: string;
-  durationMinutes: number;
+  durationMinutes: OfferDurationMinutes;
   creditCost: number;
   tags: string[];
   status: OfferStatus;
@@ -54,7 +52,10 @@ export interface Booking {
   slotId: string;
   mentorId: string;
   learnerId: string;
-  creditsEscrowed: number;
+  skillTitle: string;
+  creditCost: number;
+  startTime: string;
+  endTime: string;
   status: BookingStatus;
   note: string;
   createdAt: string;
@@ -66,11 +67,11 @@ export interface Booking {
 export interface LedgerEntry {
   id: string;
   memberId: string;
+  bookingId: string;
   type: LedgerEntryType;
   amount: number;
   balanceAfter: number;
   escrowAfter: number;
-  bookingId: string | null;
   description: string;
   createdAt: string;
 }
@@ -89,7 +90,8 @@ export interface Rating {
 export interface WorkspaceState {
   schemaVersion: number;
   workspaceToken: string;
-  seededTotalCredits: number;
+  initialCreditsPerMember: number;
+  cancellationReserve: number;
   createdAt: string;
   updatedAt: string;
   members: Member[];
@@ -129,15 +131,16 @@ export interface CreateOfferPayload {
   category: string;
   level: SkillLevel;
   description: string;
-  durationMinutes: number;
+  durationMinutes: OfferDurationMinutes;
   creditCost: number;
   tags: string[];
+  initialSlots: { startTime: string }[];
 }
 
 export interface CreateSlotPayload {
   actorMemberId: string;
   startTime: string;
-  endTime: string;
+  endTime?: string;
 }
 
 export interface BookSessionPayload {

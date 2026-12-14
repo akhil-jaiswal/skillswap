@@ -1,4 +1,4 @@
-import type { Member, Rating } from '../types/skillswap.ts';
+import type { Member, Rating, TimeSlot } from '../types/skillswap.ts';
 
 export function formatSlotWindow(startIso: string, endIso: string): string {
   const start = new Date(startIso);
@@ -32,17 +32,30 @@ export function getMemberName(members: Member[], memberId: string): string {
   return members.find((m) => m.id === memberId)?.name ?? 'Unknown Member';
 }
 
-export function getMentorRatingSummary(
+export function getOfferRatingSummary(
   ratings: Rating[],
-  mentorId: string
+  offerId: string
 ): { average: number | null; count: number } {
-  const mentorRatings = ratings.filter((r) => r.mentorId === mentorId);
-  if (mentorRatings.length === 0) {
+  const offerRatings = ratings.filter((r) => r.offerId === offerId);
+  if (offerRatings.length === 0) {
     return { average: null, count: 0 };
   }
-  const sum = mentorRatings.reduce((acc, r) => acc + r.score, 0);
+  const sum = offerRatings.reduce((acc, r) => acc + r.score, 0);
   return {
-    average: Number((sum / mentorRatings.length).toFixed(1)),
-    count: mentorRatings.length
+    average: Number((sum / offerRatings.length).toFixed(1)),
+    count: offerRatings.length
   };
+}
+
+export function getOpenFutureSlots(
+  slots: TimeSlot[],
+  offerId: string,
+  nowMs: number = Date.now()
+): TimeSlot[] {
+  return slots.filter(
+    (slot) =>
+      slot.offerId === offerId &&
+      slot.status === 'OPEN' &&
+      Date.parse(slot.startTime) > nowMs
+  );
 }

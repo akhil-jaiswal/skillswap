@@ -18,10 +18,10 @@ interface MySessionsProps {
   onRateBooking: (bookingId: string, payload: RateBookingPayload) => Promise<boolean>;
 }
 
-type SessionFilter = 'ALL' | 'CONFIRMED' | 'COMPLETED' | 'CANCELLED';
+type SessionFilter = 'ALL' | 'BOOKED' | 'COMPLETED' | 'CANCELLED';
 
 const STATUS_STYLE: Record<BookingStatus, string> = {
-  CONFIRMED: 'bg-blue-50 text-blue-800 border-blue-200',
+  BOOKED: 'bg-blue-50 text-blue-800 border-blue-200',
   COMPLETED: 'bg-emerald-50 text-emerald-800 border-emerald-200',
   CANCELLED: 'bg-slate-100 text-slate-700 border-slate-300'
 };
@@ -63,6 +63,9 @@ export function MySessions({
     }
   };
 
+  const nowMs = Date.now();
+  const twoHoursMs = 2 * 60 * 60 * 1000;
+
   return (
     <section aria-labelledby="sessions-heading" className="space-y-6">
       <div className="rounded-2xl bg-[var(--ss-bg-surface)] border border-[var(--ss-border-subtle)] p-6 shadow-[var(--ss-shadow-card)] flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
@@ -75,13 +78,13 @@ export function MySessions({
             {activeMember.name} — Learning & Teaching Sessions
           </h1>
           <p className="text-sm text-[var(--ss-ink-secondary)]">
-            Complete confirmed sessions to release escrowed credits, cancel for full refund, or rate
-            completed mentors.
+            Learners can cancel BOOKED sessions (100% refund ≥ 2h before start; 50% rounded down
+            later) or rate COMPLETED mentors. Mentors complete sessions after start time.
           </p>
         </div>
 
         <div className="flex flex-wrap gap-1.5">
-          {(['ALL', 'CONFIRMED', 'COMPLETED', 'CANCELLED'] as SessionFilter[]).map((tab) => (
+          {(['ALL', 'BOOKED', 'COMPLETED', 'CANCELLED'] as SessionFilter[]).map((tab) => (
             <button
               key={tab}
               type="button"
@@ -109,17 +112,22 @@ export function MySessions({
       ) : (
         <div className="space-y-4">
           {myBookings.map((booking) => {
-            const offer = workspace.offers.find((o) => o.id === booking.offerId);
-            const slot = workspace.slots.find((s) => s.id === booking.slotId);
             const isLearner = booking.learnerId === activeMember.id;
             const counterpartId = isLearner ? booking.mentorId : booking.learnerId;
             const counterpartName = getMemberName(workspace.members, counterpartId);
             const existingRating = workspace.ratings.find((r) => r.bookingId === booking.id);
             const isRatingOpen = ratingTargetId === booking.id;
+            const msUntilStart = Date.parse(booking.startTime) - nowMs;
+            const hasStarted = msUntilStart < 0;
+            const projectedRefund =
+              msUntilStart >= twoHoursMs
+                ? booking.creditCost
+                : Math.floor(booking.creditCost / 2);
 
             return (
               <article
                 key={booking.id}
+                data-testid={`session-card-${booking.id}`}
                 className="rounded-2xl bg-[var(--ss-bg-surface)] border border-[var(--ss-border-subtle)] p-5 shadow-[var(--ss-shadow-card)] space-y-4"
               >
                 <div className="flex flex-col md:flex-row md:items-start md:justify-between gap-4">
@@ -135,14 +143,14 @@ export function MySessions({
                       </span>
                       <span className="inline-flex items-center gap-1 text-xs font-bold text-[var(--ss-credit-gold)]">
                         <Coins className="w-3.5 h-3.5" />
-                        {booking.creditsEscrowed} credits
+                        {booking.creditCost} {booking.creditCost === 1 ? 'credit' : 'credits'}
                       </span>
                     </div>
 
-                    <h2 className="text-lg font-bold">{offer?.title ?? 'Skill Session'}</h2>
+                    <h2 className="text-lg font-bold">{booking.skillTitle}</h2>
                     <p className="text-sm text-[var(--ss-ink-secondary)]">
-                      {isLearner ? 'Mentor' : 'Learner'}: <strong>{counterpartName}</strong>
-                      {slot ? ` · ${formatSlotWindow(slot.startTime, slot.endTime)}` : ''}
+                      {isLearner ? 'Mentor' : 'Learner'}: <strong>{counterpartName}</strong> ·{' '}
+                      {formatSlotWindow(booking.startTime, booking.endTime)}
                     </p>
                     {booking.note && (
                       <p className="text-sm text-[var(--ss-ink-secondary)] bg-[var(--ss-bg-muted)] rounded-xl px-3 py-2 border border-[var(--ss-border-subtle)]">
@@ -151,29 +159,35 @@ export function MySessions({
                     )}
                   </div>
 
-                  {/* Functional Actions */}
+                  {/* Role-Enforced Functional Actions */}
                   <div className="flex flex-wrap items-center gap-2 shrink-0">
-                    {booking.status === 'CONFIRMED' && (
-                      <>
-                        <button
-                          type="button"
-                          disabled={mutating}
-                          onClick={() => void onCompleteBooking(booking.id)}
-                          className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-700 text-white text-xs sm:text-sm font-semibold hover:bg-emerald-800 transition cursor-pointer disabled:opacity-50"
-                        >
-                          <CheckCircle2 className="w-4 h-4" />
-                          <span>Complete Session</span>
-                        </button>
-                        <button
-                          type="button"
-                          disabled={mutating}
-                          onClick={() => void onCancelBooking(booking.id)}
-                          className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl border border-red-300 bg-red-50 text-red-800 text-xs sm:text-sm font-semibold hover:bg-red-100 transition cursor-pointer disabled:opacity-50"
-                        >
-                          <XCircle className="w-4 h-4" />
-                          <span>Cancel & Refund</span>
-                        </button>
-                      </>
+                    {booking.status === 'BOOKED' && !isLearner && (
+                      <button
+                        type="button"
+                        disabled={mutating}
+                        onClick={() => void onCompleteBooking(booking.id)}
+                        title={
+                          hasStarted
+                            ? 'Mark session completed and release credits'
+                            : 'Completion only allowed after session start time'
+                        }
+                        className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-700 text-white text-xs sm:text-sm font-semibold hover:bg-emerald-800 transition cursor-pointer disabled:opacity-50"
+                      >
+                        <CheckCircle2 className="w-4 h-4" />
+                        <span>Complete Session</span>
+                      </button>
+                    )}
+
+                    {booking.status === 'BOOKED' && isLearner && (
+                      <button
+                        type="button"
+                        disabled={mutating}
+                        onClick={() => void onCancelBooking(booking.id)}
+                        className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl border border-red-300 bg-red-50 text-red-800 text-xs sm:text-sm font-semibold hover:bg-red-100 transition cursor-pointer disabled:opacity-50"
+                      >
+                        <XCircle className="w-4 h-4" />
+                        <span>Cancel (Refund {projectedRefund} cr)</span>
+                      </button>
                     )}
 
                     {booking.status === 'COMPLETED' && isLearner && !existingRating && (

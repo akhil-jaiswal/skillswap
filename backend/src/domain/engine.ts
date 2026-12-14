@@ -18,6 +18,10 @@ import type {
   WorkspaceState
 } from './types.js';
 
+export const INITIAL_CREDITS_PER_MEMBER = 10;
+export const MAX_ACTIVE_LEARNER_BOOKINGS = 3;
+export const FULL_REFUND_WINDOW_MS = 2 * 60 * 60 * 1000;
+
 function cloneState(state: WorkspaceState): WorkspaceState {
   return structuredClone(state);
 }
@@ -54,60 +58,201 @@ function findBookingOrThrow(state: WorkspaceState, bookingId: string): Booking {
   return booking;
 }
 
-function assertValidTimeRange(startTime: string, endTime: string): void {
-  const startMs = Date.parse(startTime);
-  const endMs = Date.parse(endTime);
-  if (Number.isNaN(startMs) || Number.isNaN(endMs) || endMs <= startMs) {
-    throw new DomainError(
-      'INVALID_TIME_RANGE',
-      'Time slot endTime must be a valid ISO timestamp strictly after startTime.',
-      400
-    );
-  }
-}
-
 function makeId(prefix: string): string {
   return `${prefix}-${randomUUID().slice(0, 8)}`;
 }
 
+export function intervalsOverlap(
+  aStartMs: number,
+  aEndMs: number,
+  bStartMs: number,
+  bEndMs: number
+): boolean {
+  return aStartMs < bEndMs && aEndMs > bStartMs;
+}
+
+export function computeMemberBalanceFromLedger(state: WorkspaceState, memberId: string): number {
+  const ledgerSum = state.ledgerEntries
+    .filter((entry) => entry.memberId === memberId)
+    .reduce((sum, entry) => sum + entry.amount, 0);
+  return state.initialCreditsPerMember + ledgerSum;
+}
+
+export function computeOfferRatingSummary(
+  state: WorkspaceState,
+  offerId: string
+): { averageRating: number | null; ratingCount: number } {
+  const offerRatings = state.ratings.filter((rating) => rating.offerId === offerId);
+  if (offerRatings.length === 0) {
+    return { averageRating: null, ratingCount: 0 };
+  }
+  const sum = offerRatings.reduce((total, rating) => total + rating.score, 0);
+  return {
+    averageRating: Number((sum / offerRatings.length).toFixed(2)),
+    ratingCount: offerRatings.length
+  };
+}
+
+export function countAvailableFutureSlots(
+  state: WorkspaceState,
+  offerId: string,
+  now: Date = new Date()
+): number {
+  const nowMs = now.getTime();
+  return state.slots.filter(
+    (slot) =>
+      slot.offerId === offerId &&
+      slot.status === 'OPEN' &&
+      Date.parse(slot.startTime) > nowMs
+  ).length;
+}
+
 /**
- * Verifies core accounting & state-machine invariants across the workspace snapshot.
+ * Verifies core accounting & ledger reconciliation invariants across the workspace snapshot:
+ *   1. For every member: availableCredits === 10 + sum(member ledger amounts) and >= 0
+ *   2. For every member: escrowCredits === sum(BOOKED booking creditCost where learnerId === member.id)
+ *   3. Sum(member balances) + Held booking credits + Cancellation reserve === members.length * 10
  */
 export function assertWorkspaceInvariants(state: WorkspaceState): void {
-  let totalCredits = 0;
+  if (state.cancellationReserve < 0) {
+    throw new DomainError('INVARIANT_VIOLATION', 'Cancellation reserve cannot be negative.', 500);
+  }
+
+  let totalMemberBalances = 0;
   let totalMemberEscrow = 0;
 
   for (const member of state.members) {
-    if (member.availableCredits < 0 || member.escrowCredits < 0) {
+    if (!Number.isInteger(member.availableCredits) || member.availableCredits < 0) {
       throw new DomainError(
         'INVARIANT_VIOLATION',
-        `Member "${member.id}" has negative credits.`,
+        `Member "${member.id}" has invalid negative or non-integer balance (${member.availableCredits}).`,
         500
       );
     }
-    totalCredits += member.availableCredits + member.escrowCredits;
+    if (!Number.isInteger(member.escrowCredits) || member.escrowCredits < 0) {
+      throw new DomainError(
+        'INVARIANT_VIOLATION',
+        `Member "${member.id}" has invalid escrow balance (${member.escrowCredits}).`,
+        500
+      );
+    }
+
+    const expectedBalance = computeMemberBalanceFromLedger(state, member.id);
+    if (member.availableCredits !== expectedBalance) {
+      throw new DomainError(
+        'INVARIANT_VIOLATION',
+        `Ledger reconciliation failed for "${member.id}": stored ${member.availableCredits} != ledger ${expectedBalance}.`,
+        500
+      );
+    }
+
+    const expectedMemberEscrow = state.bookings
+      .filter((b) => b.status === 'BOOKED' && b.learnerId === member.id)
+      .reduce((sum, b) => sum + b.creditCost, 0);
+
+    if (member.escrowCredits !== expectedMemberEscrow) {
+      throw new DomainError(
+        'INVARIANT_VIOLATION',
+        `Escrow mismatch for "${member.id}": stored ${member.escrowCredits} != booked ${expectedMemberEscrow}.`,
+        500
+      );
+    }
+
+    totalMemberBalances += member.availableCredits;
     totalMemberEscrow += member.escrowCredits;
   }
 
-  if (totalCredits !== state.seededTotalCredits) {
+  const heldBookingCredits = state.bookings
+    .filter((booking) => booking.status === 'BOOKED')
+    .reduce((sum, booking) => sum + booking.creditCost, 0);
+
+  if (totalMemberEscrow !== heldBookingCredits) {
     throw new DomainError(
       'INVARIANT_VIOLATION',
-      `Credit conservation violated: expected ${state.seededTotalCredits}, got ${totalCredits}.`,
+      `Workspace escrow mismatch: member escrow ${totalMemberEscrow} != held booking credits ${heldBookingCredits}.`,
       500
     );
   }
 
-  const confirmedEscrow = state.bookings
-    .filter((booking) => booking.status === 'CONFIRMED')
-    .reduce((sum, booking) => sum + booking.creditsEscrowed, 0);
-
-  if (totalMemberEscrow !== confirmedEscrow) {
+  const issuedCredits = state.members.length * state.initialCreditsPerMember;
+  const accountedCredits = totalMemberBalances + heldBookingCredits + state.cancellationReserve;
+  if (accountedCredits !== issuedCredits) {
     throw new DomainError(
       'INVARIANT_VIOLATION',
-      `Escrow mismatch: member escrow ${totalMemberEscrow} != confirmed bookings escrow ${confirmedEscrow}.`,
+      `Credit conservation violated: ${accountedCredits} accounted != ${issuedCredits} issued.`,
       500
     );
   }
+}
+
+function validateNewSlotForMentor(
+  state: WorkspaceState,
+  mentorId: string,
+  startTimeIso: string,
+  durationMinutes: 30 | 60,
+  nowMs: number,
+  pendingSlots: { startMs: number; endMs: number }[] = []
+): { startTime: string; endTime: string; startMs: number; endMs: number } {
+  const startMs = Date.parse(startTimeIso);
+  if (Number.isNaN(startMs)) {
+    throw new DomainError('INVALID_TIME_RANGE', 'Slot startTime must be a valid ISO timestamp.', 400);
+  }
+  if (startMs <= nowMs) {
+    throw new DomainError('SLOT_IN_THE_PAST', 'Time slots must be scheduled in the future.', 400);
+  }
+
+  const endMs = startMs + durationMinutes * 60 * 1000;
+  const startTime = new Date(startMs).toISOString();
+  const endTime = new Date(endMs).toISOString();
+
+  // Check duplicate or overlapping slots against existing mentor slots
+  for (const existing of state.slots) {
+    if (existing.mentorId !== mentorId) continue;
+    const exStart = Date.parse(existing.startTime);
+    const exEnd = Date.parse(existing.endTime);
+
+    if (exStart === startMs && exEnd === endMs) {
+      throw new DomainError('DUPLICATE_SLOT', 'A time slot at that exact window already exists.', 409);
+    }
+    if (intervalsOverlap(startMs, endMs, exStart, exEnd)) {
+      throw new DomainError(
+        'MENTOR_SLOT_OVERLAP',
+        'New slot overlaps an existing teaching slot for this mentor.',
+        409
+      );
+    }
+  }
+
+  // Check active BOOKED sessions where this mentor participates (as mentor or learner)
+  for (const booking of state.bookings) {
+    if (booking.status !== 'BOOKED') continue;
+    if (booking.mentorId !== mentorId && booking.learnerId !== mentorId) continue;
+    const bStart = Date.parse(booking.startTime);
+    const bEnd = Date.parse(booking.endTime);
+    if (intervalsOverlap(startMs, endMs, bStart, bEnd)) {
+      throw new DomainError(
+        'MENTOR_TIME_CONFLICT',
+        'Mentor already has an active booked session during this window.',
+        409
+      );
+    }
+  }
+
+  // Check intra-request batch duplicates / overlaps
+  for (const pending of pendingSlots) {
+    if (pending.startMs === startMs && pending.endMs === endMs) {
+      throw new DomainError('DUPLICATE_SLOT', 'Duplicate initial slot timestamps submitted.', 400);
+    }
+    if (intervalsOverlap(startMs, endMs, pending.startMs, pending.endMs)) {
+      throw new DomainError(
+        'MENTOR_SLOT_OVERLAP',
+        'Submitted initial slots cannot overlap each other.',
+        400
+      );
+    }
+  }
+
+  return { startTime, endTime, startMs, endMs };
 }
 
 export function createOffer(
@@ -116,11 +261,41 @@ export function createOffer(
   now: Date = new Date()
 ): { state: WorkspaceState; offer: Offer } {
   const state = cloneState(currentState);
-  findMemberOrThrow(state, input.mentorId);
+  const mentor = findMemberOrThrow(state, input.mentorId);
 
+  if (input.durationMinutes !== 30 && input.durationMinutes !== 60) {
+    throw new DomainError('INVALID_OFFER_DURATION', 'Offer duration must be 30 or 60 minutes.', 400);
+  }
+  if (!Number.isInteger(input.creditCost) || input.creditCost < 1 || input.creditCost > 5) {
+    throw new DomainError('INVALID_CREDIT_COST', 'Offer creditCost must be an integer between 1 and 5.', 400);
+  }
+  if (!input.initialSlots || input.initialSlots.length === 0) {
+    throw new DomainError(
+      'OFFER_REQUIRES_SLOT',
+      'At least one valid future time slot is required when publishing an offer.',
+      400
+    );
+  }
+
+  const nowMs = now.getTime();
+  const validatedWindows: { startTime: string; endTime: string; startMs: number; endMs: number }[] = [];
+  for (const rawSlot of input.initialSlots) {
+    const validated = validateNewSlotForMentor(
+      state,
+      mentor.id,
+      rawSlot.startTime,
+      input.durationMinutes,
+      nowMs,
+      validatedWindows
+    );
+    validatedWindows.push(validated);
+  }
+
+  const offerId = makeId('offer');
   const offer: Offer = {
-    id: makeId('offer'),
-    mentorId: input.mentorId,
+    id: offerId,
+    mentorId: mentor.id,
+    mentorName: mentor.name,
     title: input.title.trim(),
     category: input.category.trim(),
     level: input.level,
@@ -133,6 +308,19 @@ export function createOffer(
   };
 
   state.offers.unshift(offer);
+
+  for (const window of validatedWindows) {
+    state.slots.push({
+      id: makeId('slot'),
+      offerId,
+      mentorId: mentor.id,
+      startTime: window.startTime,
+      endTime: window.endTime,
+      status: 'OPEN'
+    });
+  }
+
+  state.slots.sort((a, b) => Date.parse(a.startTime) - Date.parse(b.startTime));
   state.updatedAt = now.toISOString();
   assertWorkspaceInvariants(state);
 
@@ -180,14 +368,31 @@ export function createSlot(
     );
   }
 
-  assertValidTimeRange(input.startTime, input.endTime);
+  const validated = validateNewSlotForMentor(
+    state,
+    offer.mentorId,
+    input.startTime,
+    offer.durationMinutes,
+    now.getTime()
+  );
+
+  if (input.endTime !== undefined) {
+    const providedEndMs = Date.parse(input.endTime);
+    if (Number.isNaN(providedEndMs) || providedEndMs !== validated.endMs) {
+      throw new DomainError(
+        'INVALID_TIME_RANGE',
+        `Slot endTime must match offer duration of ${offer.durationMinutes} minutes.`,
+        400
+      );
+    }
+  }
 
   const slot: TimeSlot = {
     id: makeId('slot'),
     offerId: offer.id,
     mentorId: offer.mentorId,
-    startTime: new Date(input.startTime).toISOString(),
-    endTime: new Date(input.endTime).toISOString(),
+    startTime: validated.startTime,
+    endTime: validated.endTime,
     status: 'OPEN'
   };
 
@@ -219,7 +424,7 @@ export function deleteSlot(
   if (slot.status !== 'OPEN') {
     throw new DomainError(
       'SLOT_NOT_OPEN',
-      'Cannot delete a booked time slot. Cancel the booking first.',
+      'Cannot delete an occupied time slot. Cancel the booking first.',
       409
     );
   }
@@ -240,6 +445,16 @@ export function bookSession(
   const learner = findMemberOrThrow(state, input.learnerId);
   const offer = findOfferOrThrow(state, input.offerId);
   const slot = findSlotOrThrow(state, input.slotId);
+  const nowMs = now.getTime();
+
+  // Block 5: Learner owns selected offer (self-booking)
+  if (offer.mentorId === learner.id) {
+    throw new DomainError(
+      'SELF_BOOKING_FORBIDDEN',
+      'Members cannot book their own skill offers. Switch members to book as a learner.',
+      400
+    );
+  }
 
   if (offer.status !== 'ACTIVE') {
     throw new DomainError('OFFER_PAUSED', 'This skill offer is currently paused by the mentor.', 409);
@@ -253,30 +468,70 @@ export function bookSession(
     );
   }
 
+  // Block 2: Slot is occupied, unavailable, or in the past
   if (slot.status !== 'OPEN') {
-    throw new DomainError('SLOT_NOT_OPEN', 'Selected time slot has already been booked.', 409);
+    throw new DomainError('SLOT_NOT_OPEN', 'Selected time slot is already occupied.', 409);
   }
 
-  if (offer.mentorId === learner.id) {
-    throw new DomainError(
-      'SELF_BOOKING_FORBIDDEN',
-      'Members cannot book their own skill offers. Switch members to book as a learner.',
-      400
-    );
+  const slotStartMs = Date.parse(slot.startTime);
+  const slotEndMs = slotStartMs + offer.durationMinutes * 60 * 1000;
+  if (slotStartMs <= nowMs) {
+    throw new DomainError('SLOT_IN_THE_PAST', 'Cannot book a time slot that is in the past.', 409);
   }
 
+  // Block 1: Learner has insufficient credits
   if (learner.availableCredits < offer.creditCost) {
     throw new DomainError(
       'INSUFFICIENT_CREDITS',
-      `Insufficient credits: "${offer.title}" requires ${offer.creditCost} credits, but ${learner.name} has ${learner.availableCredits} available.`,
+      `Insufficient credits: "${offer.title}" costs ${offer.creditCost} credits, but ${learner.name} has ${learner.availableCredits} available.`,
       409
     );
+  }
+
+  // Block 3: Learner already has 3 active BOOKED sessions
+  const activeLearnerBookings = state.bookings.filter(
+    (b) => b.learnerId === learner.id && b.status === 'BOOKED'
+  );
+  if (activeLearnerBookings.length >= MAX_ACTIVE_LEARNER_BOOKINGS) {
+    throw new DomainError(
+      'MAX_ACTIVE_BOOKINGS_REACHED',
+      `${learner.name} already has ${MAX_ACTIVE_LEARNER_BOOKINGS} active bookings. Complete or cancel an existing session first.`,
+      409
+    );
+  }
+
+  // Block 4: Learner overlap OR conflicting mentor commitment (including mentor acting as learner elsewhere)
+  for (const existing of state.bookings) {
+    if (existing.status !== 'BOOKED') continue;
+    const exStart = Date.parse(existing.startTime);
+    const exEnd = Date.parse(existing.endTime);
+
+    if (!intervalsOverlap(slotStartMs, slotEndMs, exStart, exEnd)) {
+      continue;
+    }
+
+    if (existing.learnerId === learner.id || existing.mentorId === learner.id) {
+      throw new DomainError(
+        'TIME_SLOT_OVERLAP',
+        `${learner.name} already has an overlapping booked session ("${existing.skillTitle}").`,
+        409
+      );
+    }
+
+    if (existing.mentorId === offer.mentorId || existing.learnerId === offer.mentorId) {
+      throw new DomainError(
+        'MENTOR_TIME_CONFLICT',
+        `Mentor ${offer.mentorName} has a conflicting commitment during this time slot.`,
+        409
+      );
+    }
   }
 
   const timestamp = now.toISOString();
   learner.availableCredits -= offer.creditCost;
   learner.escrowCredits += offer.creditCost;
   slot.status = 'BOOKED';
+  slot.endTime = new Date(slotEndMs).toISOString();
 
   const booking: Booking = {
     id: makeId('booking'),
@@ -284,8 +539,11 @@ export function bookSession(
     slotId: slot.id,
     mentorId: offer.mentorId,
     learnerId: learner.id,
-    creditsEscrowed: offer.creditCost,
-    status: 'CONFIRMED',
+    skillTitle: offer.title,
+    creditCost: offer.creditCost,
+    startTime: new Date(slotStartMs).toISOString(),
+    endTime: new Date(slotEndMs).toISOString(),
+    status: 'BOOKED',
     note: input.note.trim(),
     createdAt: timestamp,
     completedAt: null,
@@ -293,20 +551,20 @@ export function bookSession(
     cancelledByMemberId: null
   };
 
-  const escrowEntry: LedgerEntry = {
+  const bookingEntry: LedgerEntry = {
     id: makeId('ledger'),
     memberId: learner.id,
-    type: 'BOOKING_ESCROW',
+    bookingId: booking.id,
+    type: 'BOOKING',
     amount: -offer.creditCost,
     balanceAfter: learner.availableCredits,
     escrowAfter: learner.escrowCredits,
-    bookingId: booking.id,
-    description: `Escrowed for "${offer.title}"`,
+    description: `Booked "${offer.title}"`,
     createdAt: timestamp
   };
 
   state.bookings.unshift(booking);
-  state.ledgerEntries.unshift(escrowEntry);
+  state.ledgerEntries.unshift(bookingEntry);
   state.updatedAt = timestamp;
   assertWorkspaceInvariants(state);
 
@@ -322,15 +580,15 @@ export function completeBooking(
   findMemberOrThrow(state, input.actorMemberId);
   const booking = findBookingOrThrow(state, input.bookingId);
 
-  if (booking.mentorId !== input.actorMemberId && booking.learnerId !== input.actorMemberId) {
+  if (booking.mentorId !== input.actorMemberId) {
     throw new DomainError(
       'UNAUTHORIZED_ACTOR',
-      'Only the mentor or learner in this session can mark it completed.',
+      'Only the session mentor can mark this session completed.',
       403
     );
   }
 
-  if (booking.status !== 'CONFIRMED') {
+  if (booking.status !== 'BOOKED') {
     throw new DomainError(
       'INVALID_BOOKING_TRANSITION',
       `Cannot complete booking in status "${booking.status}".`,
@@ -338,41 +596,37 @@ export function completeBooking(
     );
   }
 
+  const startMs = Date.parse(booking.startTime);
+  if (now.getTime() <= startMs) {
+    throw new DomainError(
+      'SESSION_NOT_STARTED',
+      'A session can only be marked completed after its scheduled start time.',
+      409
+    );
+  }
+
   const learner = findMemberOrThrow(state, booking.learnerId);
   const mentor = findMemberOrThrow(state, booking.mentorId);
-  const offer = findOfferOrThrow(state, booking.offerId);
   const timestamp = now.toISOString();
 
-  learner.escrowCredits -= booking.creditsEscrowed;
-  mentor.availableCredits += booking.creditsEscrowed;
+  learner.escrowCredits -= booking.creditCost;
+  mentor.availableCredits += booking.creditCost;
   booking.status = 'COMPLETED';
   booking.completedAt = timestamp;
 
-  const learnerReleaseEntry: LedgerEntry = {
-    id: makeId('ledger'),
-    memberId: learner.id,
-    type: 'BOOKING_RELEASE',
-    amount: 0,
-    balanceAfter: learner.availableCredits,
-    escrowAfter: learner.escrowCredits,
-    bookingId: booking.id,
-    description: `Escrow settled upon completion of "${offer.title}"`,
-    createdAt: timestamp
-  };
-
-  const mentorEarningEntry: LedgerEntry = {
+  const earningEntry: LedgerEntry = {
     id: makeId('ledger'),
     memberId: mentor.id,
-    type: 'MENTOR_EARNING',
-    amount: booking.creditsEscrowed,
+    bookingId: booking.id,
+    type: 'EARNING',
+    amount: booking.creditCost,
     balanceAfter: mentor.availableCredits,
     escrowAfter: mentor.escrowCredits,
-    bookingId: booking.id,
-    description: `Earned teaching "${offer.title}"`,
+    description: `Earned teaching "${booking.skillTitle}"`,
     createdAt: timestamp
   };
 
-  state.ledgerEntries.unshift(mentorEarningEntry, learnerReleaseEntry);
+  state.ledgerEntries.unshift(earningEntry);
   state.updatedAt = timestamp;
   assertWorkspaceInvariants(state);
 
@@ -383,20 +637,20 @@ export function cancelBooking(
   currentState: WorkspaceState,
   input: CancelBookingInput,
   now: Date = new Date()
-): { state: WorkspaceState; booking: Booking } {
+): { state: WorkspaceState; booking: Booking; refundAmount: number } {
   const state = cloneState(currentState);
   findMemberOrThrow(state, input.actorMemberId);
   const booking = findBookingOrThrow(state, input.bookingId);
 
-  if (booking.mentorId !== input.actorMemberId && booking.learnerId !== input.actorMemberId) {
+  if (booking.learnerId !== input.actorMemberId) {
     throw new DomainError(
       'UNAUTHORIZED_ACTOR',
-      'Only the mentor or learner in this session can cancel it.',
+      'Only the booking learner can cancel this session.',
       403
     );
   }
 
-  if (booking.status !== 'CONFIRMED') {
+  if (booking.status !== 'BOOKED') {
     throw new DomainError(
       'INVALID_BOOKING_TRANSITION',
       `Cannot cancel booking in status "${booking.status}".`,
@@ -405,12 +659,19 @@ export function cancelBooking(
   }
 
   const learner = findMemberOrThrow(state, booking.learnerId);
-  const offer = findOfferOrThrow(state, booking.offerId);
   const slot = findSlotOrThrow(state, booking.slotId);
   const timestamp = now.toISOString();
 
-  learner.escrowCredits -= booking.creditsEscrowed;
-  learner.availableCredits += booking.creditsEscrowed;
+  const msUntilStart = Date.parse(booking.startTime) - now.getTime();
+  const refundAmount =
+    msUntilStart >= FULL_REFUND_WINDOW_MS
+      ? booking.creditCost
+      : Math.floor(booking.creditCost / 2);
+  const reserveRetention = booking.creditCost - refundAmount;
+
+  learner.escrowCredits -= booking.creditCost;
+  learner.availableCredits += refundAmount;
+  state.cancellationReserve += reserveRetention;
   slot.status = 'OPEN';
   booking.status = 'CANCELLED';
   booking.cancelledAt = timestamp;
@@ -419,12 +680,15 @@ export function cancelBooking(
   const refundEntry: LedgerEntry = {
     id: makeId('ledger'),
     memberId: learner.id,
-    type: 'BOOKING_REFUND',
-    amount: booking.creditsEscrowed,
+    bookingId: booking.id,
+    type: 'REFUND',
+    amount: refundAmount,
     balanceAfter: learner.availableCredits,
     escrowAfter: learner.escrowCredits,
-    bookingId: booking.id,
-    description: `Refunded cancelled session "${offer.title}"`,
+    description:
+      refundAmount === booking.creditCost
+        ? `Full refund for cancelled "${booking.skillTitle}"`
+        : `Late cancellation refund (${refundAmount}/${booking.creditCost}) for "${booking.skillTitle}"`,
     createdAt: timestamp
   };
 
@@ -432,7 +696,7 @@ export function cancelBooking(
   state.updatedAt = timestamp;
   assertWorkspaceInvariants(state);
 
-  return { state, booking };
+  return { state, booking, refundAmount };
 }
 
 export function rateBooking(

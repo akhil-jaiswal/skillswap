@@ -142,7 +142,7 @@ export function useWorkspace() {
     (payload: BookSessionPayload) =>
       runMutation(
         () => apiClient.bookSession(workspaceToken, payload),
-        'Session confirmed! Credits moved safely into escrow.'
+        'Session booked! Credits moved safely into escrow.'
       ),
     [runMutation, workspaceToken]
   );
@@ -152,7 +152,7 @@ export function useWorkspace() {
       if (!activeMember) return Promise.resolve(false);
       return runMutation(
         () => apiClient.completeBooking(workspaceToken, bookingId, activeMember.id),
-        'Session marked completed and escrowed credits released to mentor.'
+        'Session marked completed and held credits transferred to mentor.'
       );
     },
     [activeMember, runMutation, workspaceToken]
@@ -163,7 +163,7 @@ export function useWorkspace() {
       if (!activeMember) return Promise.resolve(false);
       return runMutation(
         () => apiClient.cancelBooking(workspaceToken, bookingId, activeMember.id),
-        'Session cancelled. Credits refunded to learner and time slot reopened.'
+        'Session cancelled. Applicable refund issued and slot reopened.'
       );
     },
     [activeMember, runMutation, workspaceToken]

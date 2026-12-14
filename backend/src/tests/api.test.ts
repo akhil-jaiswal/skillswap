@@ -63,7 +63,11 @@ class MockSocket extends Duplex {
 
   _read(): void {}
 
-  _write(chunk: Buffer | string, _encoding: BufferEncoding, callback: (error?: Error | null) => void): void {
+  _write(
+    chunk: Buffer | string,
+    _encoding: BufferEncoding,
+    callback: (error?: Error | null) => void
+  ): void {
     this.chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk));
     callback();
   }
@@ -137,8 +141,8 @@ function buildTestApp(healthy = true) {
   });
 }
 
-describe('SkillSwap Express API & Environment Validation', () => {
-  it('validates environment variables cleanly via parseEnv', () => {
+describe('SkillSwap Express API & Validation (Phase 2)', () => {
+  it('API-01: validates environment variables cleanly via parseEnv', () => {
     const parsed = parseEnv({
       NODE_ENV: 'production',
       PORT: '4000',
@@ -157,7 +161,7 @@ describe('SkillSwap Express API & Environment Validation', () => {
     ).toThrow(/DATABASE_URL/);
   });
 
-  it('GET /api/health returns 200 when database is connected and 503 when disconnected', async () => {
+  it('API-02: GET /api/health returns 200 when database is connected and 503 when disconnected', async () => {
     const healthyApp = buildTestApp(true);
     const okRes = await dispatchApp(healthyApp, { method: 'GET', path: '/api/health' });
     expect(okRes.status).toBe(200);
@@ -171,7 +175,7 @@ describe('SkillSwap Express API & Environment Validation', () => {
     expect(failRes.body.database).toBe('disconnected');
   });
 
-  it('requires a valid x-workspace-token and isolates separate workspaces', async () => {
+  it('API-03: enforces workspace token isolation and full booking/completion/rating HTTP lifecycle', async () => {
     const app = buildTestApp(true);
 
     const missing = await dispatchApp(app, { method: 'GET', path: '/api/workspace' });
@@ -186,15 +190,25 @@ describe('SkillSwap Express API & Environment Validation', () => {
       path: '/api/workspace/bookings',
       headers: { 'x-workspace-token': tokenA },
       body: {
-        learnerId: 'member-devon',
-        offerId: 'offer-design-tokens',
-        slotId: 'slot-maya-1',
+        learnerId: 'member-sana',
+        offerId: 'offer-frontend-web',
+        slotId: 'slot-frontend-open-1',
         note: 'API test booking'
       }
     });
 
     expect(bookRes.status).toBe(201);
-    expect(bookRes.body.item.status).toBe('CONFIRMED');
+    expect(bookRes.body.item.status).toBe('BOOKED');
+    expect(bookRes.body.state.members.find((m: { id: string }) => m.id === 'member-sana').availableCredits).toBe(7);
+
+    const completeRes = await dispatchApp(app, {
+      method: 'POST',
+      path: '/api/workspace/bookings/booking-started-recently/complete',
+      headers: { 'x-workspace-token': tokenA },
+      body: { actorMemberId: 'member-devon' }
+    });
+    expect(completeRes.status).toBe(200);
+    expect(completeRes.body.item.status).toBe('COMPLETED');
 
     const wsA = await dispatchApp(app, {
       method: 'GET',
@@ -207,37 +221,56 @@ describe('SkillSwap Express API & Environment Validation', () => {
       headers: { 'x-workspace-token': tokenB }
     });
 
-    expect(wsA.body.version).toBe(2);
+    expect(wsA.body.version).toBe(3);
     expect(wsB.body.version).toBe(1);
-    expect(wsA.body.state.slots.find((s: { id: string }) => s.id === 'slot-maya-1').status).toBe(
+    expect(wsA.body.state.slots.find((s: { id: string }) => s.id === 'slot-frontend-open-1').status).toBe(
       'BOOKED'
     );
-    expect(wsB.body.state.slots.find((s: { id: string }) => s.id === 'slot-maya-1').status).toBe(
+    expect(wsB.body.state.slots.find((s: { id: string }) => s.id === 'slot-frontend-open-1').status).toBe(
       'OPEN'
     );
   });
 
-  it('returns 400 structured Zod validation errors on invalid offer payload', async () => {
+  it('API-04: rejects offer creation without initialSlots and invalid payloads with 400 VALIDATION_ERROR', async () => {
     const app = buildTestApp(true);
     const token = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc';
 
-    const res = await dispatchApp(app, {
+    const noSlotRes = await dispatchApp(app, {
       method: 'POST',
       path: '/api/workspace/offers',
       headers: { 'x-workspace-token': token },
       body: {
-        mentorId: 'member-maya',
-        title: 'Hi',
-        category: 'Tech',
-        level: 'Beginner',
-        description: 'Too short',
-        durationMinutes: 5,
-        creditCost: 99
+        mentorId: 'member-sana',
+        title: 'Clean TypeScript APIs',
+        category: 'Programming',
+        level: 'Intermediate',
+        description: 'Hands-on TypeScript validation workshop.',
+        durationMinutes: 60,
+        creditCost: 2,
+        initialSlots: []
       }
     });
 
-    expect(res.status).toBe(400);
-    expect(res.body.error.code).toBe('VALIDATION_ERROR');
-    expect(Array.isArray(res.body.error.details)).toBe(true);
+    expect(noSlotRes.status).toBe(400);
+    expect(noSlotRes.body.error.code).toBe('VALIDATION_ERROR');
+
+    const invalidDurationRes = await dispatchApp(app, {
+      method: 'POST',
+      path: '/api/workspace/offers',
+      headers: { 'x-workspace-token': token },
+      body: {
+        mentorId: 'member-sana',
+        title: 'Invalid Duration',
+        category: 'Programming',
+        level: 'Beginner',
+        description: 'Testing 45m duration rejection.',
+        durationMinutes: 45,
+        creditCost: 2,
+        initialSlots: [{ startTime: new Date(Date.now() + 3600_000).toISOString() }]
+      }
+    });
+
+    expect(invalidDurationRes.status).toBe(400);
+    expect(invalidDurationRes.body.error.code).toBe('VALIDATION_ERROR');
   });
 });

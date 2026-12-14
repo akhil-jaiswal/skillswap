@@ -8,23 +8,15 @@ interface CreditWalletProps {
 }
 
 const ENTRY_LABELS: Record<LedgerEntryType, { label: string; badgeClass: string }> = {
-  SEED_GRANT: {
-    label: 'Seed Grant',
-    badgeClass: 'bg-teal-50 text-teal-800 border-teal-200'
-  },
-  BOOKING_ESCROW: {
-    label: 'Escrow Lock',
+  BOOKING: {
+    label: 'Booking Debit',
     badgeClass: 'bg-amber-50 text-amber-800 border-amber-200'
   },
-  BOOKING_RELEASE: {
-    label: 'Escrow Settled',
-    badgeClass: 'bg-slate-100 text-slate-700 border-slate-200'
-  },
-  BOOKING_REFUND: {
-    label: 'Booking Refund',
+  REFUND: {
+    label: 'Cancellation Refund',
     badgeClass: 'bg-blue-50 text-blue-800 border-blue-200'
   },
-  MENTOR_EARNING: {
+  EARNING: {
     label: 'Mentor Earning',
     badgeClass: 'bg-emerald-50 text-emerald-800 border-emerald-200'
   }
@@ -36,12 +28,21 @@ export function CreditWallet({ workspace, activeMember }: CreditWalletProps) {
   );
 
   const totalEarned = memberEntries
-    .filter((entry) => entry.type === 'MENTOR_EARNING')
+    .filter((entry) => entry.type === 'EARNING')
     .reduce((sum, entry) => sum + entry.amount, 0);
 
   const totalNetSpent = memberEntries
-    .filter((entry) => entry.type === 'BOOKING_ESCROW' || entry.type === 'BOOKING_REFUND')
+    .filter((entry) => entry.type === 'BOOKING' || entry.type === 'REFUND')
     .reduce((sum, entry) => sum + entry.amount, 0);
+
+  const workspaceWalletTotal = workspace.members.reduce(
+    (sum, member) => sum + member.availableCredits,
+    0
+  );
+  const workspaceHeldTotal = workspace.bookings
+    .filter((booking) => booking.status === 'BOOKED')
+    .reduce((sum, booking) => sum + booking.creditCost, 0);
+  const workspaceIssuedTotal = workspace.members.length * workspace.initialCreditsPerMember;
 
   return (
     <section aria-labelledby="wallet-heading" className="space-y-6">
@@ -55,17 +56,20 @@ export function CreditWallet({ workspace, activeMember }: CreditWalletProps) {
             {activeMember.name} — Time-Credit Ledger
           </h1>
           <p className="text-sm text-[var(--ss-ink-secondary)]">
-            Knowledge is the new currency. All balances and escrow settlements are enforced
-            atomically by the PostgreSQL domain engine.
+            Every member starts with {workspace.initialCreditsPerMember} initial credits. Balance ={' '}
+            {workspace.initialCreditsPerMember} + sum(ledger amounts).
           </p>
         </div>
 
-        <div className="rounded-xl bg-[var(--ss-bg-accent-soft)] border border-teal-200 px-4 py-3 text-xs text-[var(--ss-brand-primary)] max-w-xs flex items-start gap-2">
-          <ShieldCheck className="w-4 h-4 shrink-0 mt-0.5" />
-          <span>
-            Escrowed credits stay reserved until session completion (released to mentor) or
-            cancellation (refunded automatically).
-          </span>
+        <div className="rounded-xl bg-[var(--ss-bg-accent-soft)] border border-teal-200 px-4 py-3 text-xs text-[var(--ss-brand-primary)] max-w-sm space-y-1">
+          <div className="flex items-center gap-1.5 font-bold">
+            <ShieldCheck className="w-4 h-4 shrink-0" />
+            <span>Workspace Accounting Conservation</span>
+          </div>
+          <p className="tabular-nums">
+            Wallets ({workspaceWalletTotal}) + Held ({workspaceHeldTotal}) + Reserve (
+            {workspace.cancellationReserve}) = {workspaceIssuedTotal} Issued
+          </p>
         </div>
       </div>
 
@@ -76,23 +80,29 @@ export function CreditWallet({ workspace, activeMember }: CreditWalletProps) {
             <span>Available Credits</span>
             <Coins className="w-4 h-4 text-[var(--ss-brand-primary)]" />
           </div>
-          <div className="mt-2 text-3xl font-extrabold tabular-nums text-[var(--ss-brand-primary)]">
+          <div
+            data-testid="wallet-available-balance"
+            className="mt-2 text-3xl font-extrabold tabular-nums text-[var(--ss-brand-primary)]"
+          >
             {activeMember.availableCredits}
           </div>
-          <p className="mt-1 text-xs text-[var(--ss-ink-secondary)]">Ready to book sessions</p>
+          <p className="mt-1 text-xs text-[var(--ss-ink-secondary)]">
+            Base {workspace.initialCreditsPerMember} + ledger delta
+          </p>
         </div>
 
         <div className="rounded-2xl bg-[var(--ss-bg-surface)] border border-[var(--ss-border-subtle)] p-5 shadow-[var(--ss-shadow-card)]">
           <div className="flex items-center justify-between text-xs font-semibold text-[var(--ss-ink-muted)]">
-            <span>In Escrow</span>
+            <span>Held in Escrow</span>
             <Lock className="w-4 h-4 text-[var(--ss-credit-gold)]" />
           </div>
-          <div className="mt-2 text-3xl font-extrabold tabular-nums text-[var(--ss-credit-gold)]">
+          <div
+            data-testid="wallet-held-balance"
+            className="mt-2 text-3xl font-extrabold tabular-nums text-[var(--ss-credit-gold)]"
+          >
             {activeMember.escrowCredits}
           </div>
-          <p className="mt-1 text-xs text-[var(--ss-ink-secondary)]">
-            Locked in confirmed sessions
-          </p>
+          <p className="mt-1 text-xs text-[var(--ss-ink-secondary)]">Locked in active bookings</p>
         </div>
 
         <div className="rounded-2xl bg-[var(--ss-bg-surface)] border border-[var(--ss-border-subtle)] p-5 shadow-[var(--ss-shadow-card)]">
@@ -103,7 +113,7 @@ export function CreditWallet({ workspace, activeMember }: CreditWalletProps) {
           <div className="mt-2 text-3xl font-extrabold tabular-nums text-emerald-700">
             +{totalEarned}
           </div>
-          <p className="mt-1 text-xs text-[var(--ss-ink-secondary)]">Released from completed talks</p>
+          <p className="mt-1 text-xs text-[var(--ss-ink-secondary)]">Released from completed sessions</p>
         </div>
 
         <div className="rounded-2xl bg-[var(--ss-bg-surface)] border border-[var(--ss-border-subtle)] p-5 shadow-[var(--ss-shadow-card)]">
@@ -115,7 +125,7 @@ export function CreditWallet({ workspace, activeMember }: CreditWalletProps) {
             {Math.abs(totalNetSpent)}
           </div>
           <p className="mt-1 text-xs text-[var(--ss-ink-secondary)]">
-            Credits invested in learning
+            Bookings net of refunds
           </p>
         </div>
       </div>
@@ -125,22 +135,25 @@ export function CreditWallet({ workspace, activeMember }: CreditWalletProps) {
         <div className="px-6 py-4 border-b border-[var(--ss-border-subtle)] flex items-center justify-between">
           <h2 className="text-base font-bold">Immutable Credit Ledger</h2>
           <span className="text-xs font-mono text-[var(--ss-ink-muted)]">
-            {memberEntries.length} entries
+            {memberEntries.length} transactions
           </span>
         </div>
 
         {memberEntries.length === 0 ? (
-          <p className="p-6 text-sm text-[var(--ss-ink-secondary)]">No ledger activity yet.</p>
+          <p className="p-6 text-sm text-[var(--ss-ink-secondary)]">
+            No booking, refund, or earning transactions yet. Starting balance is{' '}
+            {workspace.initialCreditsPerMember} credits.
+          </p>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse text-sm">
               <thead>
                 <tr className="bg-[var(--ss-bg-muted)] text-xs font-semibold uppercase tracking-wider text-[var(--ss-ink-muted)]">
                   <th className="py-3 px-4">Type</th>
-                  <th className="py-3 px-4">Description</th>
-                  <th className="py-3 px-4 text-right">Delta</th>
+                  <th className="py-3 px-4">Transaction & Booking Ref</th>
+                  <th className="py-3 px-4 text-right">Amount</th>
                   <th className="py-3 px-4 text-right">Balance</th>
-                  <th className="py-3 px-4 text-right">Escrow</th>
+                  <th className="py-3 px-4 text-right">Held</th>
                   <th className="py-3 px-4 text-right">Timestamp</th>
                 </tr>
               </thead>
@@ -158,11 +171,9 @@ export function CreditWallet({ workspace, activeMember }: CreditWalletProps) {
                       </td>
                       <td className="py-3 px-4 text-[var(--ss-ink-primary)]">
                         <div>{entry.description}</div>
-                        {entry.bookingId && (
-                          <div className="text-xs font-mono text-[var(--ss-ink-muted)]">
-                            Ref: {entry.bookingId}
-                          </div>
-                        )}
+                        <div className="text-xs font-mono text-[var(--ss-ink-muted)]">
+                          Txn: {entry.id} · Booking: {entry.bookingId}
+                        </div>
                       </td>
                       <td
                         className={`py-3 px-4 text-right font-bold tabular-nums whitespace-nowrap ${

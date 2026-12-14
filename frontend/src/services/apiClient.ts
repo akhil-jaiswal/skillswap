@@ -12,20 +12,18 @@ import type {
   Rating,
   TimeSlot
 } from '../types/skillswap.ts';
+import { ApiClientError } from './apiError.ts';
+import { staticWorkspaceStore } from './staticWorkspaceStore.ts';
 
-const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL as string | undefined)?.replace(/\/$/, '') ?? '';
+export { ApiClientError };
 
-export class ApiClientError extends Error {
-  public readonly code: string;
-  public readonly statusCode: number;
+export const DATA_MODE: 'static' | 'server' =
+  import.meta.env.VITE_DATA_MODE === 'static' ? 'static' : 'server';
 
-  constructor(code: string, message: string, statusCode: number) {
-    super(message);
-    this.name = 'ApiClientError';
-    this.code = code;
-    this.statusCode = statusCode;
-  }
-}
+const API_BASE_URL =
+  DATA_MODE === 'static'
+    ? ''
+    : ((import.meta.env.VITE_API_BASE_URL as string | undefined)?.replace(/\/$/, '') ?? '');
 
 async function requestJson<T>(
   path: string,
@@ -64,14 +62,23 @@ async function requestJson<T>(
 
 export const apiClient = {
   getHealth(): Promise<HealthResponse> {
+    if (DATA_MODE === 'static') {
+      return staticWorkspaceStore.getHealth();
+    }
     return requestJson<HealthResponse>('/api/health');
   },
 
   getWorkspace(workspaceToken: string): Promise<PersistedWorkspaceResponse> {
+    if (DATA_MODE === 'static') {
+      return staticWorkspaceStore.getWorkspace(workspaceToken);
+    }
     return requestJson<PersistedWorkspaceResponse>('/api/workspace', { workspaceToken });
   },
 
   resetWorkspace(workspaceToken: string): Promise<PersistedWorkspaceResponse> {
+    if (DATA_MODE === 'static') {
+      return staticWorkspaceStore.resetWorkspace(workspaceToken);
+    }
     return requestJson<PersistedWorkspaceResponse>('/api/workspace/reset', {
       method: 'POST',
       workspaceToken
@@ -82,6 +89,9 @@ export const apiClient = {
     workspaceToken: string,
     payload: CreateOfferPayload
   ): Promise<MutationResponse<Offer>> {
+    if (DATA_MODE === 'static') {
+      return staticWorkspaceStore.createOffer(workspaceToken, payload);
+    }
     return requestJson<MutationResponse<Offer>>('/api/workspace/offers', {
       method: 'POST',
       workspaceToken,
@@ -95,6 +105,9 @@ export const apiClient = {
     actorMemberId: string,
     status: OfferStatus
   ): Promise<MutationResponse<Offer>> {
+    if (DATA_MODE === 'static') {
+      return staticWorkspaceStore.toggleOfferStatus(workspaceToken, offerId, actorMemberId, status);
+    }
     return requestJson<MutationResponse<Offer>>(`/api/workspace/offers/${offerId}/status`, {
       method: 'PATCH',
       workspaceToken,
@@ -107,6 +120,9 @@ export const apiClient = {
     offerId: string,
     payload: CreateSlotPayload
   ): Promise<MutationResponse<TimeSlot>> {
+    if (DATA_MODE === 'static') {
+      return staticWorkspaceStore.createSlot(workspaceToken, offerId, payload);
+    }
     return requestJson<MutationResponse<TimeSlot>>(`/api/workspace/offers/${offerId}/slots`, {
       method: 'POST',
       workspaceToken,
@@ -119,6 +135,9 @@ export const apiClient = {
     slotId: string,
     actorMemberId: string
   ): Promise<PersistedWorkspaceResponse> {
+    if (DATA_MODE === 'static') {
+      return staticWorkspaceStore.deleteSlot(workspaceToken, slotId, actorMemberId);
+    }
     const params = new URLSearchParams({ actorMemberId });
     return requestJson<PersistedWorkspaceResponse>(
       `/api/workspace/slots/${slotId}?${params.toString()}`,
@@ -133,6 +152,9 @@ export const apiClient = {
     workspaceToken: string,
     payload: BookSessionPayload
   ): Promise<MutationResponse<Booking>> {
+    if (DATA_MODE === 'static') {
+      return staticWorkspaceStore.bookSession(workspaceToken, payload);
+    }
     return requestJson<MutationResponse<Booking>>('/api/workspace/bookings', {
       method: 'POST',
       workspaceToken,
@@ -145,6 +167,9 @@ export const apiClient = {
     bookingId: string,
     actorMemberId: string
   ): Promise<MutationResponse<Booking>> {
+    if (DATA_MODE === 'static') {
+      return staticWorkspaceStore.completeBooking(workspaceToken, bookingId, actorMemberId);
+    }
     return requestJson<MutationResponse<Booking>>(`/api/workspace/bookings/${bookingId}/complete`, {
       method: 'POST',
       workspaceToken,
@@ -157,6 +182,9 @@ export const apiClient = {
     bookingId: string,
     actorMemberId: string
   ): Promise<MutationResponse<Booking>> {
+    if (DATA_MODE === 'static') {
+      return staticWorkspaceStore.cancelBooking(workspaceToken, bookingId, actorMemberId);
+    }
     return requestJson<MutationResponse<Booking>>(`/api/workspace/bookings/${bookingId}/cancel`, {
       method: 'POST',
       workspaceToken,
@@ -169,6 +197,9 @@ export const apiClient = {
     bookingId: string,
     payload: RateBookingPayload
   ): Promise<MutationResponse<Rating>> {
+    if (DATA_MODE === 'static') {
+      return staticWorkspaceStore.rateBooking(workspaceToken, bookingId, payload);
+    }
     return requestJson<MutationResponse<Rating>>(`/api/workspace/bookings/${bookingId}/rating`, {
       method: 'POST',
       workspaceToken,

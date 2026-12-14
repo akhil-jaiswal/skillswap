@@ -23,6 +23,7 @@ import {
 } from 'lucide-react';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { ThemePreference } from '../hooks/useTheme.ts';
+import { DATA_MODE } from '../services/apiClient.ts';
 import type { Member, ModuleTab, WorkspaceState } from '../types/skillswap.ts';
 import { AmbientScene } from './AmbientScene.tsx';
 import {
@@ -414,19 +415,21 @@ export function AppShell({
                         <span>Demo Guide</span>
                       </button>
 
-                      <button
-                        type="button"
-                        role="menuitem"
-                        disabled={mutating}
-                        onClick={() => {
-                          setOverflowOpen(false);
-                          onReloadWorkspace();
-                        }}
-                        className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-left font-medium text-[var(--ss-ink-primary)] hover:bg-[var(--ss-bg-muted)] cursor-pointer disabled:opacity-50"
-                      >
-                        <RefreshCw className="w-4 h-4 text-[var(--ss-ink-secondary)]" />
-                        <span>Sync Workspace</span>
-                      </button>
+                      {DATA_MODE !== 'static' && (
+                        <button
+                          type="button"
+                          role="menuitem"
+                          disabled={mutating}
+                          onClick={() => {
+                            setOverflowOpen(false);
+                            onReloadWorkspace();
+                          }}
+                          className="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-left font-medium text-[var(--ss-ink-primary)] hover:bg-[var(--ss-bg-muted)] cursor-pointer disabled:opacity-50"
+                        >
+                          <RefreshCw className="w-4 h-4 text-[var(--ss-ink-secondary)]" />
+                          <span>Sync Workspace</span>
+                        </button>
+                      )}
 
                       <button
                         type="button"

@@ -1,6 +1,7 @@
 import { AnimatePresence, motion } from 'framer-motion';
 import { HelpCircle, ShieldCheck, X } from 'lucide-react';
 import { useEffect } from 'react';
+import { DATA_MODE } from '../services/apiClient.ts';
 import type { WorkspaceState } from '../types/skillswap.ts';
 
 interface DemoGuideModalProps {
@@ -70,8 +71,9 @@ export function DemoGuideModal({ open, onClose, workspace }: DemoGuideModalProps
               <div className="rounded-xl bg-[var(--ss-bg-accent-soft)] border border-[var(--ss-border-strong)] p-3.5 flex items-start gap-2.5 text-xs text-[var(--ss-ink-primary)]">
                 <ShieldCheck className="w-4 h-4 text-[var(--ss-brand-primary)] shrink-0 mt-0.5" />
                 <span>
-                  Every action executes real PostgreSQL transactions (`SELECT ... FOR UPDATE`).
-                  Switching demo members preserves the shared workspace; refreshing keeps all data.
+                  {DATA_MODE === 'static'
+                    ? 'Every action runs through the verified domain engine with localStorage persistence. Switching demo members preserves the shared workspace; refreshing keeps all data.'
+                    : 'Every action executes real PostgreSQL transactions (`SELECT ... FOR UPDATE`). Switching demo members preserves the shared workspace; refreshing keeps all data.'}
                 </span>
               </div>
 

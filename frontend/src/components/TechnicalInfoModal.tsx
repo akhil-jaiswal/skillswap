@@ -1,6 +1,7 @@
 import { AnimatePresence, motion } from 'framer-motion';
 import { Cpu, Database, ShieldCheck, X } from 'lucide-react';
 import { useEffect } from 'react';
+import { DATA_MODE } from '../services/apiClient.ts';
 import type { WorkspaceState } from '../types/skillswap.ts';
 
 interface TechnicalInfoModalProps {
@@ -72,13 +73,16 @@ export function TechnicalInfoModal({
               <div className="rounded-xl bg-[var(--ss-bg-surface-2)] border border-[var(--ss-border-subtle)] p-3.5 space-y-1.5">
                 <div className="flex items-center gap-1.5 font-bold text-[var(--ss-ink-primary)]">
                   <Database className="w-4 h-4 text-[var(--ss-accent-cyan)]" />
-                  <span>Authoritative Persistence (Server Mode)</span>
+                  <span>
+                    {DATA_MODE === 'static'
+                      ? 'Browser Static Persistence (localStorage)'
+                      : 'Authoritative Persistence (Server Mode)'}
+                  </span>
                 </div>
                 <p className="text-xs leading-relaxed">
-                  SkillSwap runs against an Express + PostgreSQL transactional engine using row-level
-                  locks (<code>SELECT ... FOR UPDATE</code>). Every workspace has an isolated snapshot
-                  and ledger; static browser-only persistence fallback is intentionally omitted so
-                  credit rules are never duplicated.
+                  {DATA_MODE === 'static'
+                    ? 'SkillSwap is running offline-first using the verified TypeScript domain engine and browser localStorage. Every workspace maintains its isolated snapshot, double-entry ledger, cancellation reserve, and member switching state locally.'
+                    : 'SkillSwap runs against an Express + PostgreSQL transactional engine using row-level locks (SELECT ... FOR UPDATE). Every workspace keeps an isolated snapshot and ledger.'}
                 </p>
                 <div className="pt-1 flex flex-wrap gap-x-4 gap-y-1 font-mono text-[11px] text-[var(--ss-ink-muted)]">
                   <span>Workspace: {workspaceToken}</span>

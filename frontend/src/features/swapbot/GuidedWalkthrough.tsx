@@ -1,8 +1,9 @@
 import { AnimatePresence, motion } from 'framer-motion';
 import { ArrowLeft, ArrowRight, Compass, X } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
-import type { ModuleTab } from '../../types/skillswap.ts';
 import { useMotionPreferences } from '../../components/MotionPrimitives.tsx';
+import type { ModuleTab } from '../../types/skillswap.ts';
+import { SwapBotAvatar } from './SwapBotAvatar.tsx';
 import { WALKTHROUGH_STEPS } from './walkthroughSteps.ts';
 
 interface GuidedWalkthroughProps {
@@ -47,7 +48,6 @@ export function GuidedWalkthrough({
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [onClose, open]);
 
-  // Ensure route tab matches active walkthrough step
   useEffect(() => {
     if (!open) return;
     if (activeTab !== currentStep.tab) {
@@ -55,7 +55,6 @@ export function GuidedWalkthrough({
     }
   }, [activeTab, currentStep.tab, onNavigateTab, open]);
 
-  // Measure target element cleanly after tab render + resize/scroll
   useEffect(() => {
     if (!open) return;
 
@@ -117,30 +116,36 @@ export function GuidedWalkthrough({
     };
   }, [currentStep, open, reducedMotion, stepIndex]);
 
-  const tooltipPosition = useMemo(() => {
+  const dockLayout = useMemo(() => {
     const vw = typeof window !== 'undefined' ? window.innerWidth : 1280;
     const vh = typeof window !== 'undefined' ? window.innerHeight : 800;
-    const width = Math.min(380, vw - 24);
+    const width = Math.min(410, vw - 24);
+    const estHeight = 235;
 
     if (!rect || vw < 640) {
       return {
         width,
-        left: Math.max(12, Math.round((vw - width) / 2)),
-        top: undefined as number | undefined,
-        bottom: vw < 640 ? 84 : undefined
+        x: Math.max(12, Math.round((vw - width) / 2)),
+        y: vw < 640 ? Math.max(16, vh - estHeight - 82) : Math.max(16, vh - estHeight - 24),
+        pointing: 'up' as const
       };
     }
 
     const spaceBelow = vh - (rect.top + rect.height);
-    const placeBelow = spaceBelow >= 230 || rect.top < 220;
-    const top = placeBelow
-      ? Math.min(vh - 240, rect.top + rect.height + 14)
-      : Math.max(16, rect.top - 220);
+    const placeBelow = spaceBelow >= estHeight + 20 || rect.top < 240;
+    const y = placeBelow
+      ? Math.min(vh - estHeight - 16, rect.top + rect.height + 16)
+      : Math.max(16, rect.top - estHeight - 16);
 
-    const rawLeft = rect.left + rect.width / 2 - width / 2;
-    const left = Math.max(12, Math.min(vw - width - 12, rawLeft));
+    const rawX = rect.left + rect.width / 2 - width / 2;
+    const x = Math.max(16, Math.min(vw - width - 16, rawX));
 
-    return { width, left, top, bottom: undefined as number | undefined };
+    return {
+      width,
+      x,
+      y,
+      pointing: rect.left + rect.width / 2 < x + width / 2 ? ('left' as const) : ('right' as const)
+    };
   }, [rect]);
 
   const progressPct = ((stepIndex + 1) / WALKTHROUGH_STEPS.length) * 100;
@@ -155,67 +160,88 @@ export function GuidedWalkthrough({
           aria-label="SwapBot Interactive Guided Walkthrough"
           data-testid="walkthrough-overlay"
         >
-          {/* Dimmed backdrop + Spotlight cut */}
+          {/* Dimmed Backdrop + Spotlight Highlight Ring */}
           {rect ? (
             <div
               aria-hidden="true"
-              className="fixed rounded-2xl pointer-events-none transition-all duration-200 border-2 border-[#55E5DF]"
+              className="fixed rounded-2xl pointer-events-none transition-all duration-250 border-2 border-[#55E5DF]"
               style={{
                 top: rect.top,
                 left: rect.left,
                 width: rect.width,
                 height: rect.height,
                 boxShadow:
-                  '0 0 0 9999px rgba(4, 9, 20, 0.74), 0 0 28px rgba(85, 229, 223, 0.45)'
+                  '0 0 0 9999px rgba(4, 9, 20, 0.72), 0 0 32px rgba(85, 229, 223, 0.48)'
               }}
             />
           ) : (
             <div aria-hidden="true" className="fixed inset-0 bg-[#040914]/75 backdrop-blur-xs" />
           )}
 
-          {/* Contextual Tooltip Card */}
+          {/* Traveling SwapBot + Contextual Speech Bubble via Spring Transform */}
           <motion.div
-            key={currentStep.id}
-            initial={reducedMotion ? false : { opacity: 0, y: 8 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.18 }}
+            initial={
+              reducedMotion
+                ? false
+                : { x: dockLayout.x, y: dockLayout.y, opacity: 0, scale: 0.96 }
+            }
+            animate={{ x: dockLayout.x, y: dockLayout.y, opacity: 1, scale: 1 }}
+            exit={{ opacity: 0, scale: 0.96 }}
+            transition={
+              reducedMotion
+                ? { duration: 0 }
+                : { type: 'spring', stiffness: 250, damping: 24, mass: 0.9 }
+            }
             data-testid="walkthrough-tooltip"
-            style={{
-              width: tooltipPosition.width,
-              left: tooltipPosition.left,
-              top: tooltipPosition.top,
-              bottom: tooltipPosition.bottom ?? (tooltipPosition.top === undefined ? 24 : undefined)
-            }}
-            className="fixed rounded-2xl ss-glass-elevated border border-[var(--ss-border-strong)] p-5 shadow-[var(--ss-shadow-elevated)] space-y-3.5"
+            style={{ width: dockLayout.width, top: 0, left: 0 }}
+            className="fixed rounded-2xl ss-glass-elevated border border-[var(--ss-border-strong)] p-4 sm:p-5 shadow-[var(--ss-shadow-elevated)] space-y-3"
           >
-            <div className="flex items-start justify-between gap-2">
-              <div className="space-y-1">
-                <div className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-[var(--ss-accent-cyan)]">
-                  <Compass className="w-3.5 h-3.5" />
-                  <span data-testid="walkthrough-progress">
-                    Step {currentStep.stepNumber} of {WALKTHROUGH_STEPS.length}
-                  </span>
-                </div>
-                <h3 className="text-base font-extrabold text-[var(--ss-ink-primary)]">
-                  {currentStep.title}
-                </h3>
-              </div>
-
-              <button
-                type="button"
-                onClick={onClose}
-                aria-label="Close guided tour"
-                className="p-1.5 rounded-lg hover:bg-[var(--ss-bg-muted)] text-[var(--ss-ink-secondary)] cursor-pointer shrink-0"
+            <div className="flex items-start gap-3">
+              {/* Traveling Animated Robot Guide */}
+              <motion.div
+                layoutId={reducedMotion ? undefined : 'swapbot-character'}
+                className="shrink-0"
+                data-testid="walkthrough-robot"
               >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
+                <SwapBotAvatar
+                  expression="GUIDING"
+                  size={58}
+                  enableTracking={false}
+                  pointing={dockLayout.pointing === 'left' ? 'left' : 'right'}
+                />
+              </motion.div>
 
-            <div className="w-full h-1.5 rounded-full bg-[var(--ss-bg-muted)] overflow-hidden">
-              <div
-                className="h-full bg-gradient-to-r from-[#2DD4BF] to-[#55E5DF] transition-all duration-200"
-                style={{ width: `${progressPct}%` }}
-              />
+              <div className="flex-1 min-w-0 space-y-1">
+                <div className="flex items-start justify-between gap-2">
+                  <div>
+                    <div className="inline-flex items-center gap-1 text-[11px] font-bold uppercase tracking-wider text-[var(--ss-accent-cyan)]">
+                      <Compass className="w-3 h-3" />
+                      <span data-testid="walkthrough-progress">
+                        Step {currentStep.stepNumber} of {WALKTHROUGH_STEPS.length}
+                      </span>
+                    </div>
+                    <h3 className="text-sm sm:text-base font-extrabold text-[var(--ss-ink-primary)] leading-snug">
+                      {currentStep.title}
+                    </h3>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={onClose}
+                    aria-label="Close guided tour"
+                    className="p-1.5 rounded-lg hover:bg-[var(--ss-bg-muted)] text-[var(--ss-ink-secondary)] cursor-pointer shrink-0"
+                  >
+                    <X className="w-4 h-4" />
+                  </button>
+                </div>
+
+                <div className="w-full h-1.5 rounded-full bg-[var(--ss-bg-muted)] overflow-hidden">
+                  <div
+                    className="h-full bg-gradient-to-r from-[#2DD4BF] to-[#55E5DF] transition-all duration-200"
+                    style={{ width: `${progressPct}%` }}
+                  />
+                </div>
+              </div>
             </div>
 
             <p className="text-xs sm:text-sm text-[var(--ss-ink-secondary)] leading-relaxed">

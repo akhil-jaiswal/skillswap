@@ -24,7 +24,12 @@ import {
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { ThemePreference } from '../hooks/useTheme.ts';
 import type { Member, ModuleTab, WorkspaceState } from '../types/skillswap.ts';
-import { AnimatedNumber, useMotionPreferences } from './MotionPrimitives.tsx';
+import { AmbientScene } from './AmbientScene.tsx';
+import {
+  AnimatedNumber,
+  useMotionPreferences,
+  type MotionMode
+} from './MotionPrimitives.tsx';
 
 interface AppShellProps {
   activeTab: ModuleTab;
@@ -39,6 +44,7 @@ interface AppShellProps {
   mutating: boolean;
   themePreference: ThemePreference;
   onChangeTheme: (pref: ThemePreference) => void;
+  animateIntro: boolean;
   onOpenDemoGuide: () => void;
   onOpenTechInfo: () => void;
   onStartWalkthrough: () => void;
@@ -87,12 +93,13 @@ export function AppShell({
   mutating,
   themePreference,
   onChangeTheme,
+  animateIntro,
   onOpenDemoGuide,
   onOpenTechInfo,
   onStartWalkthrough,
   children
 }: AppShellProps) {
-  const { reducedMotion, userReducedMotion, setUserReducedMotion } = useMotionPreferences();
+  const { motionMode, setMotionMode, reducedMotion } = useMotionPreferences();
   const [sidebarCollapsed, setSidebarCollapsed] = useState<boolean>(() => {
     try {
       return window.localStorage.getItem(SIDEBAR_COLLAPSE_KEY) === 'true';
@@ -102,6 +109,30 @@ export function AppShell({
   });
   const [overflowOpen, setOverflowOpen] = useState(false);
   const [confirmResetOpen, setConfirmResetOpen] = useState(false);
+
+  const prevHeaderWalletRef = useRef<{ id: string | null; credits: number }>({
+    id: activeMember?.id ?? null,
+    credits: activeMember?.availableCredits ?? 0
+  });
+  const [creditPulse, setCreditPulse] = useState(false);
+
+  useEffect(() => {
+    if (!activeMember) return;
+    const prev = prevHeaderWalletRef.current;
+    if (prev.id === activeMember.id && prev.credits !== activeMember.availableCredits) {
+      setCreditPulse(true);
+      const timer = window.setTimeout(() => setCreditPulse(false), 1200);
+      prevHeaderWalletRef.current = {
+        id: activeMember.id,
+        credits: activeMember.availableCredits
+      };
+      return () => window.clearTimeout(timer);
+    }
+    prevHeaderWalletRef.current = {
+      id: activeMember.id,
+      credits: activeMember.availableCredits
+    };
+  }, [activeMember]);
 
   const overflowRef = useRef<HTMLDivElement | null>(null);
 
@@ -140,10 +171,17 @@ export function AppShell({
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [confirmResetOpen]);
 
+  const shouldShellIntro = animateIntro && !reducedMotion;
+
   return (
-    <div className="min-h-screen text-[var(--ss-ink-primary)] flex transition-colors duration-150">
+    <div className="relative min-h-screen text-[var(--ss-ink-primary)] flex transition-colors duration-150">
+      <AmbientScene />
+
       {/* Compact Collapsible Desktop Left Sidebar (sticky, zero mobile padding lag) */}
-      <aside
+      <motion.aside
+        initial={shouldShellIntro ? { opacity: 0, x: -12 } : false}
+        animate={{ opacity: 1, x: 0 }}
+        transition={{ duration: 0.32, delay: shouldShellIntro ? 0.08 : 0, ease: [0.22, 1, 0.36, 1] }}
         data-testid="desktop-sidebar"
         data-collapsed={sidebarCollapsed ? 'true' : 'false'}
         className={`hidden lg:flex lg:flex-col lg:sticky lg:top-0 lg:h-screen shrink-0 ss-glass-elevated border-r border-[var(--ss-border-subtle)] z-40 transition-[width] duration-150 ${
@@ -200,20 +238,28 @@ export function AppShell({
                 title={item.label}
                 aria-label={item.label}
                 aria-current={isCurrent ? 'page' : undefined}
-                className={`w-full flex items-center ${
+                className={`relative w-full flex items-center ${
                   sidebarCollapsed ? 'justify-center px-2' : 'gap-3 px-3'
-                } py-2.5 rounded-xl text-sm font-semibold transition duration-150 cursor-pointer border ${
+                } py-2.5 rounded-xl text-sm font-semibold transition duration-150 cursor-pointer ${
                   isCurrent
-                    ? 'bg-[var(--ss-bg-accent-soft)] border-[var(--ss-border-strong)] text-[var(--ss-ink-primary)]'
-                    : 'border-transparent text-[var(--ss-ink-secondary)] hover:bg-[var(--ss-bg-muted)] hover:text-[var(--ss-ink-primary)]'
+                    ? 'text-[var(--ss-ink-primary)]'
+                    : 'text-[var(--ss-ink-secondary)] hover:bg-[var(--ss-bg-muted)] hover:text-[var(--ss-ink-primary)]'
                 }`}
               >
+                {isCurrent && (
+                  <motion.span
+                    layoutId={reducedMotion ? undefined : 'sidebar-active-pill'}
+                    transition={{ type: 'spring', stiffness: 380, damping: 30 }}
+                    aria-hidden="true"
+                    className="absolute inset-0 rounded-xl bg-[var(--ss-bg-accent-soft)] border border-[var(--ss-border-strong)] z-0"
+                  />
+                )}
                 <Icon
-                  className={`w-4 h-4 shrink-0 ${
+                  className={`relative z-10 w-4 h-4 shrink-0 ${
                     isCurrent ? 'text-[var(--ss-accent-cyan)]' : 'text-[var(--ss-ink-secondary)]'
                   }`}
                 />
-                {!sidebarCollapsed && <span className="truncate">{item.label}</span>}
+                {!sidebarCollapsed && <span className="relative z-10 truncate">{item.label}</span>}
               </button>
             );
           })}
@@ -234,12 +280,17 @@ export function AppShell({
             </button>
           </div>
         )}
-      </aside>
+      </motion.aside>
 
       {/* Main Content Area */}
-      <div className="flex-1 flex flex-col min-w-0">
+      <div className="relative z-10 flex-1 flex flex-col min-w-0">
         {/* Minimal Sticky Top Header */}
-        <header className="sticky top-0 z-[var(--ss-z-sticky)] ss-glass border-b border-[var(--ss-border-subtle)]">
+        <motion.header
+          initial={shouldShellIntro ? { opacity: 0, y: -10 } : false}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.3, delay: shouldShellIntro ? 0.1 : 0 }}
+          className="sticky top-0 z-[var(--ss-z-sticky)] ss-glass border-b border-[var(--ss-border-subtle)]"
+        >
           <div className="max-w-6xl mx-auto px-3 sm:px-6 py-2.5 flex flex-wrap md:flex-nowrap items-center justify-between gap-2">
             {/* Left: Page Title + Roll Number */}
             <div className="order-1 flex items-center gap-2 sm:gap-3 min-w-0">
@@ -390,21 +441,39 @@ export function AppShell({
                         <span>Technical Info</span>
                       </button>
 
-                      <button
-                        type="button"
-                        role="menuitemcheckbox"
-                        aria-checked={userReducedMotion}
-                        onClick={() => setUserReducedMotion(!userReducedMotion)}
-                        className="w-full flex items-center justify-between gap-2 px-3 py-2 rounded-xl text-left font-medium text-[var(--ss-ink-primary)] hover:bg-[var(--ss-bg-muted)] cursor-pointer"
-                      >
-                        <span className="flex items-center gap-2.5">
-                          <Sparkles className="w-4 h-4 text-[var(--ss-ink-secondary)]" />
-                          <span>Reduced Motion</span>
-                        </span>
-                        <span className="text-[10px] font-mono uppercase px-1.5 py-0.5 rounded bg-[var(--ss-bg-muted)] text-[var(--ss-accent-cyan)]">
-                          {userReducedMotion ? 'On' : 'Auto'}
-                        </span>
-                      </button>
+                      {/* 3-Mode Motion Selector: Cinematic / Balanced / Minimal */}
+                      <div className="px-2.5 py-2 space-y-1.5 border-t border-[var(--ss-border-subtle)] mt-1">
+                        <div className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-[var(--ss-ink-muted)]">
+                          <Sparkles className="w-3 h-3 text-[var(--ss-accent-cyan)]" />
+                          <span>Motion Quality</span>
+                        </div>
+                        <div
+                          role="radiogroup"
+                          aria-label="Motion intensity"
+                          className="grid grid-cols-3 gap-1 rounded-xl bg-[var(--ss-bg-surface-2)] border border-[var(--ss-border-subtle)] p-0.5"
+                        >
+                          {(['cinematic', 'balanced', 'minimal'] as MotionMode[]).map((mode) => {
+                            const active = motionMode === mode;
+                            return (
+                              <button
+                                key={mode}
+                                type="button"
+                                role="radio"
+                                aria-checked={active}
+                                data-testid={`motion-mode-${mode}`}
+                                onClick={() => setMotionMode(mode)}
+                                className={`px-1.5 py-1 rounded-lg text-[10px] font-bold capitalize cursor-pointer transition ${
+                                  active
+                                    ? 'ss-cta-glow'
+                                    : 'text-[var(--ss-ink-secondary)] hover:text-[var(--ss-ink-primary)]'
+                                }`}
+                              >
+                                {mode}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
 
                       <div className="my-1 border-t border-[var(--ss-border-subtle)]" />
 
@@ -432,7 +501,11 @@ export function AppShell({
               <div className="order-3 md:order-2 w-full md:w-auto flex items-center justify-between md:justify-end gap-2 md:ml-auto">
                 <div
                   data-testid="header-credit-pill"
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-[var(--ss-bg-surface-2)] border border-[var(--ss-border-subtle)] px-2.5 py-1 text-xs font-bold tabular-nums shrink-0"
+                  className={`inline-flex items-center gap-1.5 rounded-xl bg-[var(--ss-bg-surface-2)] border px-2.5 py-1 text-xs font-bold tabular-nums shrink-0 transition-all duration-300 ${
+                    creditPulse
+                      ? 'border-[var(--ss-accent-cyan)] ring-2 ring-[var(--ss-accent-cyan)]/45 shadow-[0_0_16px_rgba(85,229,223,0.35)]'
+                      : 'border-[var(--ss-border-subtle)]'
+                  }`}
                   title="Spendable time credits"
                 >
                   <Coins className="w-3.5 h-3.5 text-[var(--ss-credit-gold)]" />
@@ -461,7 +534,7 @@ export function AppShell({
               </div>
             )}
           </div>
-        </header>
+        </motion.header>
 
         {/* Main Container */}
         <main className="flex-1 w-full max-w-6xl mx-auto px-3 sm:px-6 py-5 sm:py-7 pb-24 lg:pb-12">
@@ -493,16 +566,20 @@ export function AppShell({
                 key={item.id}
                 type="button"
                 onClick={() => onSelectTab(item.id)}
-                className={`flex flex-col items-center justify-center gap-1 text-[10px] sm:text-[11px] font-semibold transition cursor-pointer ${
+                className={`relative flex flex-col items-center justify-center gap-1 text-[10px] sm:text-[11px] font-semibold transition cursor-pointer ${
                   isCurrent ? 'text-[var(--ss-accent-cyan)]' : 'text-[var(--ss-ink-secondary)]'
                 }`}
               >
-                <span
-                  className={`px-2.5 py-1 rounded-full transition ${
-                    isCurrent ? 'bg-[var(--ss-bg-accent-soft)]' : ''
-                  }`}
-                >
-                  <Icon className="w-4 h-4" />
+                <span className="relative px-2.5 py-1 rounded-full">
+                  {isCurrent && (
+                    <motion.span
+                      layoutId={reducedMotion ? undefined : 'mobile-nav-indicator'}
+                      transition={{ type: 'spring', stiffness: 380, damping: 30 }}
+                      aria-hidden="true"
+                      className="absolute inset-0 rounded-full bg-[var(--ss-bg-accent-soft)] z-0"
+                    />
+                  )}
+                  <Icon className="relative z-10 w-4 h-4" />
                 </span>
                 <span>{item.shortLabel}</span>
               </button>

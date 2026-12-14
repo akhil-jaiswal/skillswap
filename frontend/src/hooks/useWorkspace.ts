@@ -44,6 +44,16 @@ export type BookingMutationResult =
   | { ok: true; booking: Booking; updatedAvailableCredits: number }
   | { ok: false; error: string };
 
+export interface TransactionVisualEvent {
+  id: number;
+  kind: 'BOOKING' | 'CANCEL' | 'COMPLETE';
+  amount: number;
+  nonRefundable: number;
+  isFullRefund: boolean;
+  skillTitle: string;
+  memberName: string;
+}
+
 export function useWorkspace() {
   const [workspaceToken] = useState<string>(() => getOrCreateWorkspaceToken());
   const [workspace, setWorkspace] = useState<WorkspaceState | null>(null);
@@ -55,9 +65,30 @@ export function useWorkspace() {
   const [mutating, setMutating] = useState<boolean>(false);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [notice, setNotice] = useState<NoticeBanner | null>(null);
+  const [lastTransactionEvent, setLastTransactionEvent] =
+    useState<TransactionVisualEvent | null>(null);
 
   const latestAppliedVersionRef = useRef<number>(0);
   const activeRequestSeqRef = useRef<number>(0);
+  const txTimerRef = useRef<number | null>(null);
+
+  const emitTransactionEvent = useCallback((event: Omit<TransactionVisualEvent, 'id'>) => {
+    if (txTimerRef.current !== null) {
+      window.clearTimeout(txTimerRef.current);
+    }
+    setLastTransactionEvent({ ...event, id: Date.now() });
+    txTimerRef.current = window.setTimeout(() => {
+      setLastTransactionEvent(null);
+    }, 1100);
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (txTimerRef.current !== null) {
+        window.clearTimeout(txTimerRef.current);
+      }
+    };
+  }, []);
 
   const pushNotice = useCallback((tone: 'success' | 'error', message: string) => {
     setNotice({ id: Date.now(), tone, message });
@@ -173,6 +204,14 @@ export function useWorkspace() {
           'success',
           `Session booked (${result.item.id})! ${result.item.creditCost} credits held in escrow.`
         );
+        emitTransactionEvent({
+          kind: 'BOOKING',
+          amount: result.item.creditCost,
+          nonRefundable: 0,
+          isFullRefund: true,
+          skillTitle: result.item.skillTitle,
+          memberName: updatedMember?.name ?? 'Learner'
+        });
         return {
           ok: true,
           booking: result.item,
@@ -189,7 +228,7 @@ export function useWorkspace() {
         setMutating(false);
       }
     },
-    [applyWorkspacePayload, pushNotice, workspaceToken]
+    [applyWorkspacePayload, emitTransactionEvent, pushNotice, workspaceToken]
   );
 
   const completeBooking = useCallback(
@@ -200,9 +239,19 @@ export function useWorkspace() {
         (r) =>
           `Session completed! +${r.item.creditCost} credits transferred to ${activeMember.name}.`
       );
+      if (res) {
+        emitTransactionEvent({
+          kind: 'COMPLETE',
+          amount: res.item.creditCost,
+          nonRefundable: 0,
+          isFullRefund: true,
+          skillTitle: res.item.skillTitle,
+          memberName: activeMember.name
+        });
+      }
       return res !== null;
     },
-    [activeMember, runMutation, workspaceToken]
+    [activeMember, emitTransactionEvent, runMutation, workspaceToken]
   );
 
   const cancelBooking = useCallback(
@@ -216,9 +265,22 @@ export function useWorkspace() {
           return `Session cancelled. Refunded ${refund} ${refund === 1 ? 'credit' : 'credits'} and reopened slot.`;
         }
       );
+      if (res) {
+        const item = res.item as Booking & { refundAmount?: number };
+        const refund = item.refundAmount ?? item.creditCost;
+        const nonRefundable = Math.max(0, item.creditCost - refund);
+        emitTransactionEvent({
+          kind: 'CANCEL',
+          amount: refund,
+          nonRefundable,
+          isFullRefund: nonRefundable === 0,
+          skillTitle: item.skillTitle,
+          memberName: activeMember.name
+        });
+      }
       return res !== null;
     },
-    [activeMember, runMutation, workspaceToken]
+    [activeMember, emitTransactionEvent, runMutation, workspaceToken]
   );
 
   const rateBooking = useCallback(
@@ -296,6 +358,7 @@ export function useWorkspace() {
     mutating,
     loadError,
     notice,
+    lastTransactionEvent,
     clearNotice,
     reload: loadWorkspace,
     switchMember,

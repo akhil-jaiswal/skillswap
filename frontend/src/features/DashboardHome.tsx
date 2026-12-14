@@ -1,3 +1,4 @@
+import { motion } from 'framer-motion';
 import {
   ArrowRight,
   CalendarCheck2,
@@ -7,18 +8,21 @@ import {
   Layers,
   Wallet
 } from 'lucide-react';
-import { useMemo, useState } from 'react';
-import { HeroExchangeIllustration } from '../components/CategoryArtwork.tsx';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { KnowledgeUniverse } from '../components/KnowledgeUniverse.tsx';
+import { MagneticButton } from '../components/MagneticButton.tsx';
 import {
   AnimatedNumber,
   InteractiveCard,
-  StaggerRevealItem
+  StaggerRevealItem,
+  useMotionPreferences
 } from '../components/MotionPrimitives.tsx';
 import type { Member, ModuleTab, WorkspaceState } from '../types/skillswap.ts';
 
 interface DashboardHomeProps {
   workspace: WorkspaceState;
   activeMember: Member;
+  animateIntro: boolean;
   onNavigateTab: (tab: ModuleTab) => void;
 }
 
@@ -79,11 +83,39 @@ const CORE_RULES = [
 export function DashboardHome({
   workspace,
   activeMember,
+  animateIntro,
   onNavigateTab
 }: DashboardHomeProps) {
+  const { reducedMotion } = useMotionPreferences();
   const [focusedStepId, setFocusedStepId] = useState<'discover' | 'book' | 'teach' | 'earn'>(
     'discover'
   );
+
+  // Track real credit deltas only for the same member (never on member switch)
+  const prevSnapshotRef = useRef<{ memberId: string; credits: number }>({
+    memberId: activeMember.id,
+    credits: activeMember.availableCredits
+  });
+  const [creditDelta, setCreditDelta] = useState<number | null>(null);
+
+  useEffect(() => {
+    const prev = prevSnapshotRef.current;
+    if (prev.memberId === activeMember.id && prev.credits !== activeMember.availableCredits) {
+      const diff = activeMember.availableCredits - prev.credits;
+      setCreditDelta(diff);
+      const timer = window.setTimeout(() => setCreditDelta(null), 2400);
+      prevSnapshotRef.current = {
+        memberId: activeMember.id,
+        credits: activeMember.availableCredits
+      };
+      return () => window.clearTimeout(timer);
+    }
+    prevSnapshotRef.current = {
+      memberId: activeMember.id,
+      credits: activeMember.availableCredits
+    };
+    setCreditDelta(null);
+  }, [activeMember.availableCredits, activeMember.id]);
 
   const activeOffersCount = useMemo(
     () => workspace.offers.filter((o) => o.status === 'ACTIVE').length,
@@ -101,68 +133,99 @@ export function DashboardHome({
   const activeStep =
     WORKFLOW_STEPS.find((s) => s.id === focusedStepId) ?? WORKFLOW_STEPS[0]!;
 
+  const shouldRunIntro = animateIntro && !reducedMotion;
+
   return (
     <section aria-labelledby="overview-hero-title" className="space-y-6">
       {/* Compact Spatial Hero */}
       <div className="relative overflow-hidden rounded-3xl ss-glass p-6 sm:p-8 lg:p-9">
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute -top-24 -left-16 w-72 h-72 rounded-full bg-[#55E5DF]/10 blur-3xl"
-        />
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute -bottom-24 right-4 w-72 h-72 rounded-full bg-[#818CF8]/12 blur-3xl"
-        />
-
-        <div className="relative grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
+        <div className="relative grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-4 items-center">
           <div className="lg:col-span-7 space-y-5">
-            <div className="space-y-2.5">
-              <h1
+            <div className="space-y-3 overflow-hidden">
+              <motion.h1
                 id="overview-hero-title"
+                initial={shouldRunIntro ? { opacity: 0, y: 26 } : false}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.45, delay: shouldRunIntro ? 0.2 : 0, ease: [0.22, 1, 0.36, 1] }}
                 className="text-3xl sm:text-4xl lg:text-5xl font-extrabold tracking-tight text-[var(--ss-ink-primary)]"
               >
                 Learn. Teach. Exchange.
-              </h1>
-              <p className="text-sm sm:text-base text-[var(--ss-ink-secondary)] max-w-xl leading-relaxed">
+              </motion.h1>
+              <motion.p
+                initial={shouldRunIntro ? { opacity: 0, y: 12 } : false}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.38, delay: shouldRunIntro ? 0.3 : 0, ease: [0.22, 1, 0.36, 1] }}
+                className="text-sm sm:text-base text-[var(--ss-ink-secondary)] max-w-xl leading-relaxed"
+              >
                 Exchange skills using time credits instead of money.
-              </p>
+              </motion.p>
             </div>
 
-            <div className="flex flex-wrap items-center gap-3 pt-1">
-              <button
+            <motion.div
+              initial={shouldRunIntro ? { opacity: 0, y: 10 } : false}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.35, delay: shouldRunIntro ? 0.38 : 0 }}
+              className="flex flex-wrap items-center gap-3 pt-1"
+            >
+              <MagneticButton
                 type="button"
                 onClick={() => onNavigateTab('marketplace')}
                 className="ss-cta-glow inline-flex items-center gap-2 rounded-xl px-5 py-2.5 text-sm font-bold transition cursor-pointer"
               >
                 <span>Explore Marketplace</span>
                 <ArrowRight className="w-4 h-4" />
-              </button>
+              </MagneticButton>
 
-              <button
+              <MagneticButton
                 type="button"
                 onClick={() => onNavigateTab('mentor')}
+                maxShiftPx={4}
                 className="inline-flex items-center gap-2 rounded-xl border border-[var(--ss-border-subtle)] bg-[var(--ss-bg-surface-2)] hover:border-[var(--ss-border-strong)] px-4 py-2.5 text-sm font-semibold text-[var(--ss-ink-primary)] transition cursor-pointer"
               >
                 <GraduationCap className="w-4 h-4 text-[var(--ss-accent-violet)]" />
                 <span>Offer a Skill</span>
-              </button>
-            </div>
+              </MagneticButton>
+            </motion.div>
           </div>
 
-          <div className="lg:col-span-5 flex items-center justify-center">
-            <HeroExchangeIllustration />
-          </div>
+          {/* KnowledgeUniverse occupies ~42% of Desktop Hero */}
+          <motion.div
+            initial={shouldRunIntro ? { opacity: 0, scale: 0.92 } : false}
+            animate={{ opacity: 1, scale: 1 }}
+            transition={{ duration: 0.58, delay: shouldRunIntro ? 0.3 : 0, ease: [0.22, 1, 0.36, 1] }}
+            className="lg:col-span-5 flex items-center justify-center"
+          >
+            <KnowledgeUniverse onNavigateTab={onNavigateTab} />
+          </motion.div>
         </div>
       </div>
 
       {/* Three Primary Workspace KPIs */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <StaggerRevealItem index={0}>
-          <InteractiveCard className="h-full rounded-2xl ss-glass-elevated p-5">
+        <StaggerRevealItem index={0} baseDelay={shouldRunIntro ? 0.4 : 0}>
+          <InteractiveCard
+            className={`h-full rounded-2xl ss-glass-elevated p-5 ${
+              creditDelta !== null ? 'ring-2 ring-[var(--ss-accent-cyan)]/60' : ''
+            }`}
+          >
             <div className="space-y-2">
               <div className="flex items-center justify-between text-xs font-semibold text-[var(--ss-ink-secondary)]">
                 <span>Available Credits</span>
-                <Coins className="w-4 h-4 text-[var(--ss-credit-gold)]" />
+                <div className="flex items-center gap-2">
+                  {creditDelta !== null && (
+                    <span
+                      data-testid="dash-credit-delta"
+                      className={`text-[11px] font-bold font-mono px-2 py-0.5 rounded-full ${
+                        creditDelta > 0
+                          ? 'bg-[var(--ss-success-bg)] text-[var(--ss-success)]'
+                          : 'bg-[var(--ss-warning-bg)] text-[var(--ss-warning)]'
+                      }`}
+                    >
+                      {creditDelta > 0 ? `+${creditDelta}` : creditDelta} cr
+                    </span>
+                  )}
+                  <Coins className="w-4 h-4 text-[var(--ss-credit-gold)]" />
+                </div>
               </div>
               <div
                 data-testid="dash-metric-credits"
@@ -177,7 +240,7 @@ export function DashboardHome({
           </InteractiveCard>
         </StaggerRevealItem>
 
-        <StaggerRevealItem index={1}>
+        <StaggerRevealItem index={1} baseDelay={shouldRunIntro ? 0.4 : 0}>
           <InteractiveCard className="h-full rounded-2xl ss-glass-elevated p-5">
             <div className="space-y-2">
               <div className="flex items-center justify-between text-xs font-semibold text-[var(--ss-ink-secondary)]">
@@ -196,7 +259,7 @@ export function DashboardHome({
           </InteractiveCard>
         </StaggerRevealItem>
 
-        <StaggerRevealItem index={2}>
+        <StaggerRevealItem index={2} baseDelay={shouldRunIntro ? 0.4 : 0}>
           <InteractiveCard className="h-full rounded-2xl ss-glass-elevated p-5">
             <div className="space-y-2">
               <div className="flex items-center justify-between text-xs font-semibold text-[var(--ss-ink-secondary)]">
@@ -215,9 +278,12 @@ export function DashboardHome({
         </StaggerRevealItem>
       </div>
 
-      {/* Interactive Workflow: Discover -> Book -> Teach -> Earn */}
-      <div
+      {/* Animated Knowledge Workflow: Discover -> Book -> Teach -> Earn */}
+      <motion.div
         data-testid="workflow-section"
+        initial={shouldRunIntro ? { opacity: 0, y: 12 } : false}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.45, delay: shouldRunIntro ? 0.6 : 0 }}
         className="rounded-2xl ss-glass p-5 sm:p-6 space-y-4"
       >
         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -229,47 +295,65 @@ export function DashboardHome({
           </span>
         </div>
 
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-          {WORKFLOW_STEPS.map((step, idx) => {
-            const Icon = step.icon;
-            const isSelected = step.id === focusedStepId;
-            return (
-              <button
-                key={step.id}
-                type="button"
-                data-testid={`workflow-step-${step.id}`}
-                onMouseEnter={() => setFocusedStepId(step.id)}
-                onFocus={() => setFocusedStepId(step.id)}
-                onClick={() => {
-                  setFocusedStepId(step.id);
-                  onNavigateTab(step.targetTab);
-                }}
-                className={`text-left rounded-xl p-3.5 border transition duration-150 cursor-pointer flex items-center justify-between gap-2 ${
-                  isSelected
-                    ? 'bg-[var(--ss-bg-accent-soft)] border-[var(--ss-border-strong)]'
-                    : 'bg-[var(--ss-bg-surface-2)] border-[var(--ss-border-subtle)] hover:border-[var(--ss-border-strong)]'
-                }`}
-              >
-                <div className="flex items-center gap-2.5 min-w-0">
-                  <span className="w-8 h-8 rounded-lg bg-[var(--ss-bg-elevated)] border border-[var(--ss-border-subtle)] flex items-center justify-center shrink-0">
-                    <Icon className={`w-4 h-4 ${step.accent}`} />
-                  </span>
-                  <div className="min-w-0">
-                    <div className="text-[10px] font-mono text-[var(--ss-ink-muted)]">
-                      0{idx + 1}
-                    </div>
-                    <div className="text-sm font-bold text-[var(--ss-ink-primary)] truncate">
-                      {step.label}
+        {/* Connecting Animated Light Trail (Desktop/Tablet) */}
+        <div className="relative">
+          <div
+            aria-hidden="true"
+            className="hidden lg:block absolute top-1/2 left-8 right-8 h-[2px] -translate-y-1/2 bg-[var(--ss-border-subtle)] overflow-hidden z-0"
+          >
+            <div className="ss-anim-workflow-pulse w-28 h-full bg-gradient-to-r from-transparent via-[#55E5DF] to-transparent" />
+          </div>
+
+          <div className="relative z-10 grid grid-cols-2 lg:grid-cols-4 gap-3">
+            {WORKFLOW_STEPS.map((step, idx) => {
+              const Icon = step.icon;
+              const isSelected = step.id === focusedStepId;
+              return (
+                <button
+                  key={step.id}
+                  type="button"
+                  data-testid={`workflow-step-${step.id}`}
+                  onMouseEnter={() => setFocusedStepId(step.id)}
+                  onFocus={() => setFocusedStepId(step.id)}
+                  onClick={() => {
+                    setFocusedStepId(step.id);
+                    onNavigateTab(step.targetTab);
+                  }}
+                  className="relative text-left rounded-xl p-3.5 border border-[var(--ss-border-subtle)] bg-[var(--ss-bg-surface-2)] hover:border-[var(--ss-border-strong)] transition duration-150 cursor-pointer flex items-center justify-between gap-2 overflow-hidden"
+                >
+                  {isSelected && (
+                    <motion.span
+                      layoutId={reducedMotion ? undefined : 'workflow-active-highlight'}
+                      transition={{ type: 'spring', stiffness: 360, damping: 28 }}
+                      aria-hidden="true"
+                      className="absolute inset-0 rounded-xl bg-[var(--ss-bg-accent-soft)] border border-[var(--ss-border-strong)] z-0"
+                    />
+                  )}
+                  <div className="relative z-10 flex items-center gap-2.5 min-w-0">
+                    <span
+                      className={`w-8 h-8 rounded-lg bg-[var(--ss-bg-elevated)] border border-[var(--ss-border-subtle)] flex items-center justify-center shrink-0 transition-transform duration-200 ${
+                        isSelected ? 'scale-105' : ''
+                      }`}
+                    >
+                      <Icon className={`w-4 h-4 ${step.accent}`} />
+                    </span>
+                    <div className="min-w-0">
+                      <div className="text-[10px] font-mono text-[var(--ss-ink-muted)]">
+                        0{idx + 1}
+                      </div>
+                      <div className="text-sm font-bold text-[var(--ss-ink-primary)] truncate">
+                        {step.label}
+                      </div>
                     </div>
                   </div>
-                </div>
-                <ArrowRight className="w-3.5 h-3.5 text-[var(--ss-ink-secondary)] shrink-0" />
-              </button>
-            );
-          })}
+                  <ArrowRight className="relative z-10 w-3.5 h-3.5 text-[var(--ss-ink-secondary)] shrink-0" />
+                </button>
+              );
+            })}
+          </div>
         </div>
 
-        {/* One-line active explanation + deep link */}
+        {/* One-line Contextual Stage Explanation */}
         <div
           data-testid="workflow-detail-bar"
           className="rounded-xl bg-[var(--ss-bg-surface-2)] border border-[var(--ss-border-subtle)] px-4 py-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5 text-xs sm:text-sm"
@@ -300,7 +384,7 @@ export function DashboardHome({
             </span>
           ))}
         </div>
-      </div>
+      </motion.div>
     </section>
   );
 }

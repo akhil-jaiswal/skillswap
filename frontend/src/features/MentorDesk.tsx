@@ -13,6 +13,7 @@ import {
   Trash2
 } from 'lucide-react';
 import { useMemo, useRef, useState, type FormEvent } from 'react';
+import { MagneticButton } from '../components/MagneticButton.tsx';
 import type {
   CreateOfferPayload,
   CreateSlotPayload,
@@ -179,14 +180,14 @@ export function MentorDesk({
           </p>
         </div>
 
-        <button
+        <MagneticButton
           type="button"
           onClick={focusCreateOffer}
           className="ss-cta-glow inline-flex items-center justify-center gap-2 rounded-xl px-5 py-2.5 text-sm font-bold transition cursor-pointer shrink-0"
         >
           <Plus className="w-4 h-4" />
           <span>Create Offer</span>
-        </button>
+        </MagneticButton>
       </div>
 
       {/* Incoming Bookings (Sorted Chronologically) */}
@@ -251,10 +252,11 @@ export function MentorDesk({
 
                   {booking.status === 'BOOKED' && (
                     <div className="flex flex-col items-start sm:items-end gap-1 shrink-0">
-                      <button
+                      <MagneticButton
                         type="button"
                         disabled={mutating || !hasStarted}
                         onClick={() => void onCompleteBooking(booking.id)}
+                        maxShiftPx={4}
                         className={`inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl text-xs sm:text-sm font-bold transition ${
                           mutating || !hasStarted
                             ? 'bg-[var(--ss-bg-muted)] text-[var(--ss-ink-muted)] border border-[var(--ss-border-subtle)] cursor-not-allowed'
@@ -263,7 +265,7 @@ export function MentorDesk({
                       >
                         <CheckCircle2 className="w-4 h-4" />
                         <span>Complete &amp; Earn {booking.creditCost} cr</span>
-                      </button>
+                      </MagneticButton>
                       {!hasStarted && (
                         <span className="text-[11px] text-[var(--ss-ink-secondary)] inline-flex items-center gap-1">
                           <Clock className="w-3 h-3" />

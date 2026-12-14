@@ -1,6 +1,7 @@
 import { AlertTriangle, RefreshCw } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { AppShell } from '../components/AppShell.tsx';
+import { CreditTransferEffect } from '../components/CreditTransferEffect.tsx';
 import { DemoGuideModal } from '../components/DemoGuideModal.tsx';
 import { PageTransition } from '../components/MotionPrimitives.tsx';
 import { StatusBanner } from '../components/StatusBanner.tsx';
@@ -22,7 +23,7 @@ import type { Offer } from '../types/skillswap.ts';
 function WorkspaceSkeleton() {
   return (
     <div className="space-y-5 animate-pulse" aria-label="Loading SkillSwap workspace">
-      <div className="h-52 rounded-3xl ss-glass" />
+      <div className="h-56 rounded-3xl ss-glass" />
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
         {Array.from({ length: 3 }).map((_, i) => (
           <div key={i} className="h-28 rounded-2xl ss-glass" />
@@ -40,6 +41,7 @@ export function SkillSwapPage() {
   const [demoGuideOpen, setDemoGuideOpen] = useState(false);
   const [techInfoOpen, setTechInfoOpen] = useState(false);
   const [walkthroughOpen, setWalkthroughOpen] = useState(false);
+  const [introActive, setIntroActive] = useState(true);
 
   const {
     workspaceToken,
@@ -50,6 +52,7 @@ export function SkillSwapPage() {
     mutating,
     loadError,
     notice,
+    lastTransactionEvent,
     clearNotice,
     reload,
     switchMember,
@@ -64,10 +67,22 @@ export function SkillSwapPage() {
     resetWorkspace
   } = useWorkspace();
 
+  // First-load coordinated reveal runs once per page session, never replays on updates
+  useEffect(() => {
+    if (!workspace || !introActive) return;
+    const timer = window.setTimeout(() => {
+      setIntroActive(false);
+    }, 1400);
+    return () => window.clearTimeout(timer);
+  }, [introActive, workspace]);
+
   return (
     <AppShell
       activeTab={activeTab}
-      onSelectTab={navigateTab}
+      onSelectTab={(nextTab) => {
+        if (introActive) setIntroActive(false);
+        navigateTab(nextTab);
+      }}
       workspace={workspace}
       members={workspace?.members ?? []}
       activeMember={activeMember}
@@ -78,10 +93,12 @@ export function SkillSwapPage() {
       mutating={mutating}
       themePreference={themePreference}
       onChangeTheme={setTheme}
+      animateIntro={introActive}
       onOpenDemoGuide={() => setDemoGuideOpen(true)}
       onOpenTechInfo={() => setTechInfoOpen(true)}
       onStartWalkthrough={() => setWalkthroughOpen(true)}
     >
+      <CreditTransferEffect event={lastTransactionEvent} />
       <StatusBanner notice={notice} onDismiss={clearNotice} />
 
       {loading && !workspace ? (
@@ -111,6 +128,7 @@ export function SkillSwapPage() {
               <DashboardHome
                 workspace={workspace}
                 activeMember={activeMember}
+                animateIntro={introActive}
                 onNavigateTab={navigateTab}
               />
             )}
@@ -198,6 +216,7 @@ export function SkillSwapPage() {
         workspace={workspace}
         notice={notice}
         walkthroughOpen={walkthroughOpen}
+        animateIntro={introActive}
         onStartWalkthrough={() => setWalkthroughOpen(true)}
         onNavigateTab={navigateTab}
         onOpenDemoGuide={() => setDemoGuideOpen(true)}

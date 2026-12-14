@@ -11,6 +11,7 @@ import {
   X
 } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
+import { MagneticButton } from '../components/MagneticButton.tsx';
 import type { BookingMutationResult } from '../hooks/useWorkspace.ts';
 import type { Booking, Member, Offer, TimeSlot, WorkspaceState } from '../types/skillswap.ts';
 import type { BookSessionPayload } from '../types/skillswap.ts';
@@ -458,7 +459,7 @@ export function SessionBookingModal({
                   >
                     Cancel
                   </button>
-                  <button
+                  <MagneticButton
                     type="submit"
                     disabled={
                       mutating ||
@@ -475,7 +476,7 @@ export function SessionBookingModal({
                   >
                     <CalendarCheck2 className="w-4 h-4" />
                     <span>{mutating ? 'Confirming...' : 'Confirm & Escrow Credits'}</span>
-                  </button>
+                  </MagneticButton>
                 </div>
               </form>
             )}

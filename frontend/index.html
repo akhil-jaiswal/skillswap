@@ -24,6 +24,13 @@
           } else {
             document.documentElement.classList.remove('dark');
           }
+          var motion = localStorage.getItem('skillswap_motion_mode');
+          if (!motion) {
+            var sysRed = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+            motion = sysRed ? 'minimal' : 'cinematic';
+          }
+          document.documentElement.setAttribute('data-motion-mode', motion);
+          document.documentElement.setAttribute('data-reduced-motion', String(motion === 'minimal'));
         } catch (e) {}
       })();
     </script>

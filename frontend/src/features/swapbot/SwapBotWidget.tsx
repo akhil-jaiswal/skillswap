@@ -18,6 +18,7 @@ interface SwapBotWidgetProps {
   workspace: WorkspaceState | null;
   notice: NoticeBanner | null;
   walkthroughOpen: boolean;
+  animateIntro: boolean;
   onStartWalkthrough: () => void;
   onNavigateTab: (tab: ModuleTab) => void;
   onOpenDemoGuide: () => void;
@@ -35,6 +36,7 @@ export function SwapBotWidget({
   workspace,
   notice,
   walkthroughOpen,
+  animateIntro,
   onStartWalkthrough,
   onNavigateTab,
   onOpenDemoGuide
@@ -61,7 +63,7 @@ export function SwapBotWidget({
     }, ms);
   }, []);
 
-  // React to genuine mutations or validation failures cleanly
+  // React to genuine confirmed actions or validation failures cleanly
   useEffect(() => {
     if (!notice || notice.id === lastNoticeIdRef.current) return;
     lastNoticeIdRef.current = notice.id;
@@ -123,7 +125,7 @@ export function SwapBotWidget({
     setOpen((prev) => {
       const next = !prev;
       if (next) {
-        setTimedExpression('GREETING', 1400);
+        setTimedExpression('GREETING', 1500);
       }
       return next;
     });
@@ -146,7 +148,7 @@ export function SwapBotWidget({
       window.clearTimeout(replyTimerRef.current);
     }
 
-    const delayMs = reducedMotion ? 0 : 180;
+    const delayMs = reducedMotion ? 0 : 120;
     replyTimerRef.current = window.setTimeout(() => {
       const reply = resolveSwapBotReply(trimmed, activeMember, workspace);
       setMessages((prev) => [
@@ -182,28 +184,35 @@ export function SwapBotWidget({
         ? 'Check rule'
         : expression === 'THINKING'
           ? 'Checking...'
-          : expression === 'GUIDING'
-            ? 'Guiding'
-            : null;
+          : expression === 'CURIOUS'
+            ? 'Curious'
+            : expression === 'GUIDING'
+              ? 'Guiding'
+              : 'Ask guide';
+
+  const shouldIntro = animateIntro && !reducedMotion;
 
   return (
     <div className="fixed bottom-20 right-3 sm:right-5 lg:bottom-5 lg:right-5 z-[var(--ss-z-copilot)] flex flex-col items-end gap-3">
       <AnimatePresence>
         {open && (
           <motion.section
-            initial={reducedMotion ? false : { opacity: 0, y: 12, scale: 0.97 }}
+            initial={reducedMotion ? false : { opacity: 0, y: 18, scale: 0.93 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={reducedMotion ? { opacity: 0 } : { opacity: 0, y: 10, scale: 0.97 }}
-            transition={{ duration: 0.18 }}
+            exit={reducedMotion ? { opacity: 0 } : { opacity: 0, y: 14, scale: 0.94 }}
+            transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
+            style={{ transformOrigin: 'bottom right' }}
             role="dialog"
             aria-label="SwapBot Guided Product Assistant"
             data-testid="swapbot-panel"
-            className="w-[calc(100vw-1.5rem)] sm:w-[380px] max-h-[70vh] rounded-2xl ss-glass-elevated border border-[var(--ss-border-strong)] shadow-[var(--ss-shadow-elevated)] flex flex-col overflow-hidden"
+            className="w-[calc(100vw-1.5rem)] sm:w-[390px] max-h-[72vh] rounded-2xl ss-glass-elevated border border-[var(--ss-border-strong)] shadow-[var(--ss-shadow-elevated)] flex flex-col overflow-hidden"
           >
-            {/* Header */}
+            {/* Header with Morphing SwapBot Character */}
             <div className="px-4 py-3 border-b border-[var(--ss-border-subtle)] bg-[var(--ss-bg-surface-2)] flex items-center justify-between gap-2">
               <div className="flex items-center gap-2.5 min-w-0">
-                <SwapBotAvatar expression={expression} size={36} enableTracking={false} />
+                <motion.div layoutId={reducedMotion ? undefined : 'swapbot-character'}>
+                  <SwapBotAvatar expression={expression} size={42} enableTracking />
+                </motion.div>
                 <div className="min-w-0">
                   <div className="text-sm font-extrabold text-[var(--ss-ink-primary)] truncate">
                     SwapBot
@@ -258,17 +267,20 @@ export function SwapBotWidget({
               <p className="text-[var(--ss-ink-secondary)] leading-relaxed">{contextInfo.tip}</p>
             </div>
 
-            {/* Suggested Prompts */}
+            {/* Staggered Suggested Prompts */}
             <div className="px-3.5 py-2 border-b border-[var(--ss-border-subtle)] flex flex-wrap gap-1.5 bg-[var(--ss-bg-surface-2)]/60">
-              {SWAPBOT_SUGGESTED_QUESTIONS.map((prompt) => (
-                <button
+              {SWAPBOT_SUGGESTED_QUESTIONS.map((prompt, idx) => (
+                <motion.button
                   key={prompt}
                   type="button"
+                  initial={reducedMotion ? false : { opacity: 0, y: 4 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ duration: 0.18, delay: reducedMotion ? 0 : idx * 0.03 }}
                   onClick={() => askSwapBot(prompt)}
                   className="text-[11px] font-semibold px-2.5 py-1 rounded-full bg-[var(--ss-bg-muted)] hover:border-[var(--ss-border-strong)] border border-[var(--ss-border-subtle)] text-[var(--ss-ink-primary)] transition cursor-pointer"
                 >
                   {prompt}
-                </button>
+                </motion.button>
               ))}
             </div>
 
@@ -358,31 +370,39 @@ export function SwapBotWidget({
         )}
       </AnimatePresence>
 
-      {/* Interactive Robot Character Launcher */}
-      <button
-        type="button"
-        onClick={toggleOpen}
-        aria-expanded={open}
-        aria-label="Open SwapBot interactive assistant"
-        data-testid="swapbot-launcher"
-        data-expression={expression}
-        className="group relative flex items-center gap-2 rounded-2xl ss-glass-elevated border border-[var(--ss-border-strong)] px-2.5 py-1.5 shadow-[var(--ss-shadow-elevated)] hover:border-[var(--ss-accent-cyan)] transition cursor-pointer"
-      >
-        <SwapBotAvatar
-          expression={expression}
-          size={46}
-          enableTracking={!open}
-          onCuriousChange={setIsCurious}
-        />
-        <div className="hidden sm:flex flex-col items-start pr-1.5">
-          <span className="text-xs font-extrabold text-[var(--ss-ink-primary)] leading-tight">
-            SwapBot
-          </span>
-          <span className="text-[10px] font-semibold text-[var(--ss-accent-cyan)] leading-tight">
-            {statusTag ?? 'Ask guide'}
-          </span>
-        </div>
-      </button>
+      {/* Resting Living Robot Character (~78px on Desktop) */}
+      {!open && !walkthroughOpen && (
+        <motion.button
+          type="button"
+          initial={shouldIntro ? { opacity: 0, y: 26, scale: 0.9 } : false}
+          animate={{ opacity: 1, y: 0, scale: 1 }}
+          transition={{ duration: 0.45, delay: shouldIntro ? 0.72 : 0, ease: [0.22, 1, 0.36, 1] }}
+          onClick={toggleOpen}
+          aria-expanded={open}
+          aria-label="Open SwapBot interactive assistant"
+          data-testid="swapbot-launcher"
+          data-expression={expression}
+          className="group relative flex items-center gap-2 rounded-2xl ss-glass-elevated border border-[var(--ss-border-strong)] px-2 py-1.5 sm:px-3 sm:py-2 shadow-[var(--ss-shadow-elevated)] hover:border-[var(--ss-accent-cyan)] transition cursor-pointer"
+        >
+          <motion.div layoutId={reducedMotion ? undefined : 'swapbot-character'}>
+            <SwapBotAvatar
+              expression={expression}
+              size={74}
+              enableTracking
+              onCuriousChange={setIsCurious}
+            />
+          </motion.div>
+
+          <div className="hidden sm:flex flex-col items-start pr-1">
+            <span className="text-xs font-extrabold text-[var(--ss-ink-primary)] leading-tight">
+              SwapBot
+            </span>
+            <span className="text-[10px] font-semibold text-[var(--ss-accent-cyan)] leading-tight">
+              {statusTag}
+            </span>
+          </div>
+        </motion.button>
+      )}
     </div>
   );
 }

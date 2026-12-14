@@ -35,20 +35,6 @@
     -moz-osx-font-smoothing: grayscale;
   }
 
-  :root[data-theme='dark'] body {
-    background-image:
-      radial-gradient(ellipse 62% 38% at 14% -4%, rgba(85, 229, 223, 0.1), transparent 60%),
-      radial-gradient(ellipse 52% 40% at 88% 8%, rgba(129, 140, 248, 0.11), transparent 60%);
-    background-attachment: fixed;
-  }
-
-  :root[data-theme='light'] body {
-    background-image:
-      radial-gradient(ellipse 58% 36% at 15% -5%, rgba(8, 145, 178, 0.07), transparent 60%),
-      radial-gradient(ellipse 52% 38% at 88% 5%, rgba(99, 102, 241, 0.05), transparent 60%);
-    background-attachment: fixed;
-  }
-
   h1,
   h2,
   h3,
@@ -82,6 +68,8 @@
   background: var(--ss-bg-elevated);
   border: 1px solid var(--ss-border-subtle);
   box-shadow: var(--ss-shadow-card);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
 }
 
 .ss-cta-glow {
@@ -98,7 +86,43 @@
   transform: scale(0.985);
 }
 
-/* Lightweight SVG/CSS Transform Animations */
+/* AURORA Kinetic Layer (Transforms & Opacity Only) */
+@keyframes ss-aurora-drift-a {
+  0%,
+  100% {
+    transform: translate3d(0px, 0px, 0px) scale(1);
+    opacity: 0.72;
+  }
+  50% {
+    transform: translate3d(42px, 24px, 0px) scale(1.08);
+    opacity: 0.96;
+  }
+}
+
+@keyframes ss-aurora-drift-b {
+  0%,
+  100% {
+    transform: translate3d(0px, 0px, 0px) scale(1.04);
+    opacity: 0.65;
+  }
+  50% {
+    transform: translate3d(-48px, 28px, 0px) scale(0.96);
+    opacity: 0.92;
+  }
+}
+
+@keyframes ss-aurora-drift-c {
+  0%,
+  100% {
+    transform: translate3d(0px, 0px, 0px) rotate(0deg);
+    opacity: 0.5;
+  }
+  50% {
+    transform: translate3d(26px, -30px, 0px) rotate(8deg);
+    opacity: 0.8;
+  }
+}
+
 @keyframes ss-orbit-slow {
   from {
     transform: rotate(0deg);
@@ -117,13 +141,22 @@
   }
 }
 
+@keyframes ss-orbit-mid {
+  from {
+    transform: rotate(25deg);
+  }
+  to {
+    transform: rotate(385deg);
+  }
+}
+
 @keyframes ss-float-gentle {
   0%,
   100% {
-    transform: translateY(0px);
+    transform: translate3d(0, 0px, 0);
   }
   50% {
-    transform: translateY(-4px);
+    transform: translate3d(0, -6px, 0);
   }
 }
 
@@ -131,22 +164,61 @@
   0%,
   100% {
     transform: scaleX(1);
-    opacity: 0.45;
+    opacity: 0.5;
   }
   50% {
-    transform: scaleX(0.88);
+    transform: scaleX(0.84);
     opacity: 0.28;
   }
 }
 
-@keyframes ss-eye-blink {
+@keyframes ss-core-pulse {
   0%,
-  93%,
   100% {
-    transform: scaleY(1);
+    transform: scale(1);
+    opacity: 0.55;
   }
-  96% {
-    transform: scaleY(0.08);
+  50% {
+    transform: scale(1.24);
+    opacity: 0.14;
+  }
+}
+
+@keyframes ss-energy-flow {
+  from {
+    stroke-dashoffset: 180;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes ss-workflow-pulse {
+  0% {
+    transform: translate3d(-10%, 0, 0);
+    opacity: 0;
+  }
+  20% {
+    opacity: 1;
+  }
+  80% {
+    opacity: 1;
+  }
+  100% {
+    transform: translate3d(110%, 0, 0);
+    opacity: 0;
+  }
+}
+
+@keyframes ss-antenna-glow {
+  0%,
+  100% {
+    transform: scale(1);
+    opacity: 0.25;
+  }
+  50% {
+    transform: scale(1.55);
+    opacity: 0.65;
   }
 }
 
@@ -155,12 +227,30 @@
   100% {
     transform: rotate(0deg);
   }
-  30% {
-    transform: rotate(-16deg);
+  25% {
+    transform: rotate(-18deg);
   }
-  60% {
-    transform: rotate(12deg);
+  55% {
+    transform: rotate(14deg);
   }
+  80% {
+    transform: rotate(-10deg);
+  }
+}
+
+.ss-aurora-field-a {
+  animation: ss-aurora-drift-a 16s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
+.ss-aurora-field-b {
+  animation: ss-aurora-drift-b 20s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
+.ss-aurora-field-c {
+  animation: ss-aurora-drift-c 22s ease-in-out infinite;
+  will-change: transform, opacity;
 }
 
 .ss-anim-orbit {
@@ -168,28 +258,53 @@
   animation: ss-orbit-slow 24s linear infinite;
 }
 
+.ss-anim-orbit-mid {
+  transform-origin: center;
+  animation: ss-orbit-mid 18s linear infinite;
+}
+
 .ss-anim-orbit-reverse {
   transform-origin: center;
-  animation: ss-orbit-reverse 18s linear infinite;
+  animation: ss-orbit-reverse 15s linear infinite;
 }
 
 .ss-anim-float {
-  animation: ss-float-gentle 3.8s ease-in-out infinite;
+  animation: ss-float-gentle 3.4s ease-in-out infinite;
 }
 
 .ss-anim-shadow {
   transform-origin: center;
-  animation: ss-shadow-pulse 3.8s ease-in-out infinite;
+  animation: ss-shadow-pulse 3.4s ease-in-out infinite;
 }
 
-.ss-anim-blink {
+.ss-anim-core-pulse {
   transform-origin: center;
-  animation: ss-eye-blink 4.6s ease-in-out infinite;
+  animation: ss-core-pulse 2.8s ease-out infinite;
+}
+
+.ss-anim-energy-flow {
+  animation: ss-energy-flow 3.6s linear infinite;
+}
+
+.ss-anim-workflow-pulse {
+  animation: ss-workflow-pulse 2.8s ease-in-out infinite;
+}
+
+.ss-anim-antenna {
+  transform-origin: center;
+  animation: ss-antenna-glow 2.2s ease-in-out infinite;
 }
 
 .ss-anim-wave {
   transform-origin: bottom center;
-  animation: ss-wave-hand 0.55s ease-in-out 2;
+  animation: ss-wave-hand 0.7s ease-in-out infinite;
+}
+
+:root[data-motion-mode='balanced'] .ss-aurora-field-a,
+:root[data-motion-mode='balanced'] .ss-aurora-field-b,
+:root[data-motion-mode='balanced'] .ss-aurora-field-c {
+  animation-duration: 30s;
+  opacity: 0.55;
 }
 
 html.ss-tab-hidden *,

@@ -9,43 +9,82 @@ import {
   type ReactNode
 } from 'react';
 
-const REDUCED_MOTION_STORAGE_KEY = 'skillswap_reduced_motion';
+export type MotionMode = 'cinematic' | 'balanced' | 'minimal';
+
+const MOTION_MODE_STORAGE_KEY = 'skillswap_motion_mode';
+const LEGACY_REDUCED_KEY = 'skillswap_reduced_motion';
 
 interface MotionPreferencesContextValue {
+  motionMode: MotionMode;
+  setMotionMode: (mode: MotionMode) => void;
   reducedMotion: boolean;
-  userReducedMotion: boolean;
-  setUserReducedMotion: (value: boolean) => void;
+  isCinematic: boolean;
+  osReducedMotion: boolean;
 }
 
 const MotionPreferencesContext = createContext<MotionPreferencesContextValue>({
+  motionMode: 'cinematic',
+  setMotionMode: () => {},
   reducedMotion: false,
-  userReducedMotion: false,
-  setUserReducedMotion: () => {}
+  isCinematic: true,
+  osReducedMotion: false
 });
 
-export function MotionPreferencesProvider({ children }: { children: ReactNode }) {
-  const osReduced = Boolean(useReducedMotion());
-  const [userReducedMotion, setUserReducedMotion] = useState<boolean>(() => {
-    try {
-      return window.localStorage.getItem(REDUCED_MOTION_STORAGE_KEY) === 'true';
-    } catch {
-      return false;
+function readInitialMotionMode(osReduced: boolean): MotionMode {
+  try {
+    const saved = window.localStorage.getItem(MOTION_MODE_STORAGE_KEY);
+    if (saved === 'cinematic' || saved === 'balanced' || saved === 'minimal') {
+      return saved;
     }
-  });
+    if (window.localStorage.getItem(LEGACY_REDUCED_KEY) === 'true') {
+      return 'minimal';
+    }
+  } catch {
+    // Ignore storage read errors
+  }
+  return osReduced ? 'minimal' : 'cinematic';
+}
 
-  const reducedMotion = osReduced || userReducedMotion;
+export function MotionPreferencesProvider({ children }: { children: ReactNode }) {
+  const osReducedMotion = Boolean(useReducedMotion());
+  const [motionMode, setMotionModeState] = useState<MotionMode>(() =>
+    readInitialMotionMode(osReducedMotion)
+  );
 
+  // Respect OS reduced-motion when user hasn't stored an explicit override
   useEffect(() => {
     try {
-      window.localStorage.setItem(REDUCED_MOTION_STORAGE_KEY, String(userReducedMotion));
+      const explicit = window.localStorage.getItem(MOTION_MODE_STORAGE_KEY);
+      if (!explicit && osReducedMotion) {
+        setMotionModeState('minimal');
+      }
     } catch {
-      // Ignore storage access issues
+      if (osReducedMotion) setMotionModeState('minimal');
     }
-    document.documentElement.setAttribute(
-      'data-reduced-motion',
-      reducedMotion ? 'true' : 'false'
-    );
-  }, [reducedMotion, userReducedMotion]);
+  }, [osReducedMotion]);
+
+  const setMotionMode = (mode: MotionMode) => {
+    setMotionModeState(mode);
+    try {
+      window.localStorage.setItem(MOTION_MODE_STORAGE_KEY, mode);
+      window.localStorage.setItem(LEGACY_REDUCED_KEY, String(mode === 'minimal'));
+    } catch {
+      // Ignore storage write errors
+    }
+  };
+
+  const effectiveMode: MotionMode =
+    osReducedMotion && !window.localStorage.getItem(MOTION_MODE_STORAGE_KEY)
+      ? 'minimal'
+      : motionMode;
+
+  const reducedMotion = effectiveMode === 'minimal';
+  const isCinematic = effectiveMode === 'cinematic';
+
+  useEffect(() => {
+    document.documentElement.setAttribute('data-motion-mode', effectiveMode);
+    document.documentElement.setAttribute('data-reduced-motion', String(reducedMotion));
+  }, [effectiveMode, reducedMotion]);
 
   useEffect(() => {
     const onVisibility = () => {
@@ -58,7 +97,13 @@ export function MotionPreferencesProvider({ children }: { children: ReactNode })
 
   return (
     <MotionPreferencesContext.Provider
-      value={{ reducedMotion, userReducedMotion, setUserReducedMotion }}
+      value={{
+        motionMode: effectiveMode,
+        setMotionMode,
+        reducedMotion,
+        isCinematic,
+        osReducedMotion
+      }}
     >
       {children}
     </MotionPreferencesContext.Provider>
@@ -76,7 +121,7 @@ export function PageTransition({
   routeKey: string;
   children: ReactNode;
 }) {
-  const { reducedMotion } = useMotionPreferences();
+  const { reducedMotion, isCinematic } = useMotionPreferences();
 
   if (reducedMotion) {
     return <div key={routeKey}>{children}</div>;
@@ -85,9 +130,9 @@ export function PageTransition({
   return (
     <motion.div
       key={routeKey}
-      initial={{ opacity: 0, y: 8 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
+      initial={{ opacity: 0, y: isCinematic ? 14 : 6, scale: isCinematic ? 0.992 : 1 }}
+      animate={{ opacity: 1, y: 0, scale: 1 }}
+      transition={{ duration: isCinematic ? 0.3 : 0.2, ease: [0.22, 1, 0.36, 1] }}
     >
       {children}
     </motion.div>
@@ -96,15 +141,17 @@ export function PageTransition({
 
 export function StaggerRevealItem({
   index,
+  baseDelay = 0,
   className = '',
   children
 }: {
   index: number;
+  baseDelay?: number;
   className?: string;
   children: ReactNode;
 }) {
-  const { reducedMotion } = useMotionPreferences();
-  const cappedDelay = Math.min(index, 8) * 0.035;
+  const { reducedMotion, isCinematic } = useMotionPreferences();
+  const cappedDelay = baseDelay + Math.min(index, 8) * (isCinematic ? 0.05 : 0.03);
 
   if (reducedMotion) {
     return <div className={className}>{children}</div>;
@@ -112,9 +159,9 @@ export function StaggerRevealItem({
 
   return (
     <motion.div
-      initial={{ opacity: 0, y: 8 }}
+      initial={{ opacity: 0, y: 12 }}
       animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.2, delay: cappedDelay, ease: [0.22, 1, 0.36, 1] }}
+      transition={{ duration: 0.28, delay: cappedDelay, ease: [0.22, 1, 0.36, 1] }}
       className={className}
     >
       {children}
@@ -131,24 +178,37 @@ export function InteractiveCard({
   className?: string;
   tilt?: boolean;
 }) {
-  const { reducedMotion } = useMotionPreferences();
+  const { reducedMotion, isCinematic } = useMotionPreferences();
   const cardRef = useRef<HTMLDivElement | null>(null);
   const glowRef = useRef<HTMLDivElement | null>(null);
+  const borderGlowRef = useRef<HTMLDivElement | null>(null);
 
   const handleMouseMove = (e: ReactMouseEvent<HTMLDivElement>) => {
     if (reducedMotion || !tilt || !cardRef.current) return;
+    if (typeof window.matchMedia === 'function' && window.matchMedia('(pointer: coarse)').matches) {
+      return;
+    }
+
     const rect = cardRef.current.getBoundingClientRect();
     if (rect.width === 0 || rect.height === 0) return;
 
     const px = (e.clientX - rect.left) / rect.width;
     const py = (e.clientY - rect.top) / rect.height;
-    const rotateY = (px - 0.5) * 5; // clamped ~2.5deg
-    const rotateX = (0.5 - py) * 5; // clamped ~2.5deg
+    const maxTiltDeg = isCinematic ? 3.8 : 2.0;
+    const rotateY = (px - 0.5) * 2 * maxTiltDeg;
+    const rotateX = (0.5 - py) * 2 * maxTiltDeg;
 
-    cardRef.current.style.transform = `perspective(900px) rotateX(${rotateX.toFixed(2)}deg) rotateY(${rotateY.toFixed(2)}deg) translateY(-2px)`;
+    cardRef.current.style.transform = `perspective(960px) rotateX(${rotateX.toFixed(2)}deg) rotateY(${rotateY.toFixed(2)}deg) translateY(-3px)`;
+
+    const pctX = (px * 100).toFixed(1);
+    const pctY = (py * 100).toFixed(1);
     if (glowRef.current) {
       glowRef.current.style.opacity = '1';
-      glowRef.current.style.background = `radial-gradient(280px circle at ${(px * 100).toFixed(1)}% ${(py * 100).toFixed(1)}%, rgba(85, 229, 223, 0.11), transparent 70%)`;
+      glowRef.current.style.background = `radial-gradient(300px circle at ${pctX}% ${pctY}%, rgba(85, 229, 223, ${isCinematic ? '0.14' : '0.08'}), transparent 70%)`;
+    }
+    if (borderGlowRef.current && isCinematic) {
+      borderGlowRef.current.style.opacity = '1';
+      borderGlowRef.current.style.background = `radial-gradient(240px circle at ${pctX}% ${pctY}%, rgba(85, 229, 223, 0.35), rgba(129, 140, 248, 0.16) 45%, transparent 72%)`;
     }
   };
 
@@ -159,6 +219,9 @@ export function InteractiveCard({
     if (glowRef.current) {
       glowRef.current.style.opacity = '0';
     }
+    if (borderGlowRef.current) {
+      borderGlowRef.current.style.opacity = '0';
+    }
   };
 
   return (
@@ -168,6 +231,11 @@ export function InteractiveCard({
       onMouseLeave={handleMouseLeave}
       className={`relative overflow-hidden transition-[transform,box-shadow,border-color] duration-200 will-change-transform ${className}`}
     >
+      <div
+        ref={borderGlowRef}
+        aria-hidden="true"
+        className="pointer-events-none absolute -inset-px rounded-[inherit] opacity-0 transition-opacity duration-200 z-0"
+      />
       <div
         ref={glowRef}
         aria-hidden="true"
@@ -201,8 +269,8 @@ export function AnimatedNumber({
     const from = previousRef.current;
     previousRef.current = value;
     const controls = animate(from, value, {
-      duration: 0.3,
-      ease: 'easeOut',
+      duration: 0.42,
+      ease: [0.22, 1, 0.36, 1],
       onUpdate: (latest) => {
         setDisplayValue(Math.round(latest));
       },

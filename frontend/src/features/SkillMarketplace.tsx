@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import { useMemo, useRef, useState } from 'react';
 import { CategoryArtwork } from '../components/CategoryArtwork.tsx';
+import { MagneticButton } from '../components/MagneticButton.tsx';
 import { InteractiveCard, StaggerRevealItem, useMotionPreferences } from '../components/MotionPrimitives.tsx';
 import type { Member, Offer, SkillLevel, WorkspaceState } from '../types/skillswap.ts';
 import { formatSlotWindow, getOfferRatingSummary, getOpenFutureSlots } from './formatters.ts';
@@ -525,11 +526,12 @@ export function SkillMarketplace({
                           Your Offer · Manage in Mentor Desk
                         </button>
                       ) : (
-                        <button
+                        <MagneticButton
                           type="button"
                           data-testid={!isFullyBooked && !insufficientCredits ? 'offer-book-btn' : undefined}
                           disabled={isFullyBooked || insufficientCredits}
                           onClick={() => onSelectOfferToBook(offer)}
+                          maxShiftPx={4}
                           className={`w-full py-2.5 px-4 rounded-xl text-sm font-bold transition ${
                             isFullyBooked || insufficientCredits
                               ? 'bg-[var(--ss-bg-muted)] text-[var(--ss-ink-muted)] border border-[var(--ss-border-subtle)] cursor-not-allowed'
@@ -541,7 +543,7 @@ export function SkillMarketplace({
                             : insufficientCredits
                               ? `Need ${offer.creditCost} Credits (${activeMember.availableCredits} avail)`
                               : 'Book Session'}
-                        </button>
+                        </MagneticButton>
                       )}
                     </div>
                   </article>
